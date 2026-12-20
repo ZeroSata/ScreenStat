@@ -6,3 +6,11 @@ build/
 *.iml
 *.jks
 *.keystore
+
+# Local project notes and generated packages
+/*.md
+!/README.md
+/result
+/result.txt
+*.apk
+*.aab

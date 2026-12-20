@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="270" viewBox="0 0 1080 270" role="img" aria-labelledby="title desc">
+  <title id="title">ScreenStat</title>
+  <desc id="desc">Статистика экранного времени и дневные лимиты для Android</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".35">
+      <stop stop-color="#131126"/><stop offset="1" stop-color="#30205e"/>
+    </linearGradient>
+    <linearGradient id="icon" x2=".7" y2="1">
+      <stop stop-color="#a78bfa"/><stop offset="1" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="bar" x2="0" y2="1">
+      <stop stop-color="#bca7ff"/><stop offset="1" stop-color="#8056ea"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="270" rx="28" fill="url(#bg)"/>
+  <g transform="translate(62 68)">
+    <rect width="120" height="120" rx="34" fill="url(#icon)"/>
+    <path d="M36 80V58M60 80V33M84 80V48" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
+  </g>
+  <g font-family="Inter,Segoe UI,Arial,sans-serif">
+    <text x="219" y="130" fill="#faf8ff" font-size="76" font-weight="700" letter-spacing="-3">ScreenStat</text>
+    <text x="223" y="178" fill="#d9cffb" font-size="25">Экранное время и дневные лимиты</text>
+    <g transform="translate(712 38)">
+      <path d="M0 29H310M0 96H310M0 163H310" fill="none" stroke="#c7baff" stroke-opacity=".22" stroke-dasharray="4 6"/>
+      <g fill="url(#bar)">
+        <rect x="7" y="86" width="27" height="77" rx="9"/>
+        <rect x="52" y="46" width="27" height="117" rx="9"/>
+        <rect x="97" y="71" width="27" height="92" rx="9"/>
+        <rect x="142" y="13" width="27" height="150" rx="9"/>
+        <rect x="187" y="57" width="27" height="106" rx="9"/>
+        <rect x="232" y="97" width="27" height="66" rx="9"/>
+        <rect x="277" y="114" width="27" height="49" rx="9" fill="#65e5cd"/>
+      </g>
+      <g text-anchor="middle" fill="#cdc2fa" font-size="15" font-weight="600">
+        <text x="20" y="191">Пн</text><text x="65" y="191">Вт</text><text x="110" y="191">Ср</text>
+        <text x="155" y="191">Чт</text><text x="200" y="191">Пт</text><text x="245" y="191">Сб</text>
+        <text x="290" y="191" fill="#65e5cd">Вс</text>
+      </g>
+    </g>
+  </g>
+</svg>
