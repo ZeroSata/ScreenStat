@@ -25,10 +25,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 class MainActivity : ComponentActivity() {
     private var screen by mutableStateOf<Screen>(Screen.Loading)
     private var request: Job? = null
+    private var daysAgo by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,7 +39,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 Scaffold { insets ->
-                    Dashboard(screen, Modifier.padding(insets), ::refresh, ::openSettings)
+                    Dashboard(screen, Modifier.padding(insets), ::refresh, ::openSettings, daysAgo) {
+                        daysAgo = it
+                        refresh()
+                    }
                 }
             }
         }
@@ -51,7 +57,8 @@ class MainActivity : ComponentActivity() {
         request?.cancel()
         screen = Screen.Loading
         request = lifecycleScope.launch {
-            screen = withContext(Dispatchers.IO) { UsageReader(applicationContext).read() }
+            val offset = daysAgo
+            screen = withContext(Dispatchers.IO) { UsageReader(applicationContext).read(offset) }
         }
     }
 
@@ -65,7 +72,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Dashboard(state: Screen, modifier: Modifier, refresh: () -> Unit, settings: () -> Unit) {
+private fun Dashboard(state: Screen, modifier: Modifier, refresh: () -> Unit, settings: () -> Unit,
+                      daysAgo: Int, select: (Int) -> Unit) {
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -77,6 +85,17 @@ private fun Dashboard(state: Screen, modifier: Modifier, refresh: () -> Unit, se
                 if (state != Screen.Loading && state != Screen.Permission) {
                     TextButton(onClick = refresh) { Text("Обновить") }
                 }
+            }
+        }
+        if (state != Screen.Permission) item {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                TextButton({ select(daysAgo + 1) }, enabled = daysAgo < 89) { Text("Раньше") }
+                Text(when (daysAgo) {
+                    0 -> "Сегодня"
+                    1 -> "Вчера"
+                    else -> LocalDate.now().minusDays(daysAgo.toLong()).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+                })
+                TextButton({ select(daysAgo - 1) }, enabled = daysAgo > 0) { Text("Позже") }
             }
         }
         when (state) {
@@ -95,7 +114,7 @@ private fun Dashboard(state: Screen, modifier: Modifier, refresh: () -> Unit, se
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Сегодня · приблизительно")
+                            Text("Время в приложениях · оценка")
                             Text(durationLabel(state.apps.sumOf { it.ms }), style = MaterialTheme.typography.displaySmall)
                             Text("Сумма времени приложений может отличаться от экранного времени.", style = MaterialTheme.typography.bodyMedium)
                         }

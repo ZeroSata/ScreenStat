@@ -7,19 +7,72 @@ import org.junit.Test
 
 class DailyUsageTest {
     @Test fun combinesPackagesAndSortsByDuration() {
-        val rows = listOf(Interval("a", 0, 3), Interval("b", 0, 5),
-            Interval("a", 10, 4), Interval("c", 0, 0))
-        assertEquals(listOf("a" to 7L, "b" to 5L), summarize(rows))
+        val day = EventTimeline(0, 14)
+        day.accept(0, Change.RESUME, "a")
+        day.accept(3, Change.PAUSE, "a")
+        day.accept(3, Change.RESUME, "b")
+        day.accept(8, Change.PAUSE, "b")
+        day.accept(10, Change.RESUME, "a")
+        assertEquals(listOf("a" to 7L, "b" to 5L), day.finish().totals)
     }
 
     @Test fun emptyResponseHasNoTotal() {
-        assertEquals(emptyList<Pair<String, Long>>(), summarize(emptyList()))
+        assertEquals(DayUsage(emptyList(), true), EventTimeline(0, 10).finish())
     }
 
     @Test fun usesLocalMidnightBeforeDaylightSavingChange() {
         val now = Instant.parse("2025-03-30T12:00:00Z").toEpochMilli()
         assertEquals(Instant.parse("2025-03-29T23:00:00Z").toEpochMilli(),
-            midnight(now, ZoneId.of("Europe/Berlin")))
+            dayWindow(now, ZoneId.of("Europe/Berlin"), 0).start)
+    }
+
+    @Test fun previousDayCanHave25Hours() {
+        val now = Instant.parse("2025-10-27T12:00:00Z").toEpochMilli()
+        val window = dayWindow(now, ZoneId.of("Europe/Berlin"), 1)
+        assertEquals(25 * 3600000L, window.end - window.start)
+    }
+
+    @Test fun clipsCrossMidnightSessionAndIgnoresNextDay() {
+        val day = EventTimeline(100, 200)
+        day.accept(60, Change.RESUME, "a")
+        day.accept(120, Change.PAUSE, "a")
+        day.accept(200, Change.RESUME, "b")
+        assertEquals(DayUsage(listOf("a" to 20L), false), day.finish())
+    }
+
+    @Test fun wakingAloneDoesNotUnlock() {
+        val day = EventTimeline(0, 100)
+        day.accept(0, Change.RESUME, "a")
+        day.accept(10, Change.OFF)
+        day.accept(12, Change.LOCK)
+        day.accept(50, Change.ON)
+        day.accept(80, Change.UNLOCK)
+        assertEquals(listOf("a" to 30L), day.finish().totals)
+    }
+
+    @Test fun twoWindowsCountSeparatelyButActivitiesOfOnePackageDoNot() {
+        val day = EventTimeline(0, 100)
+        day.accept(0, Change.RESUME, "a", "1")
+        day.accept(10, Change.RESUME, "a", "2")
+        day.accept(20, Change.RESUME, "b")
+        day.accept(30, Change.PAUSE, "a", "1")
+        assertEquals(listOf("a" to 100L, "b" to 80L), day.finish().totals)
+    }
+
+    @Test fun rebootDoesNotBridgeTwoSessions() {
+        val day = EventTimeline(0, 100)
+        day.accept(0, Change.RESUME, "a")
+        day.accept(10, Change.SHUTDOWN)
+        day.accept(80, Change.BOOT)
+        day.accept(90, Change.RESUME, "b")
+        assertEquals(DayUsage(listOf("a" to 10L, "b" to 10L), true), day.finish())
+    }
+
+    @Test fun unexpectedBootDiscardsUnclosedInterval() {
+        val day = EventTimeline(0, 100)
+        day.accept(-1, Change.RESUME, "a")
+        day.accept(80, Change.BOOT)
+        assertEquals(DayUsage(emptyList(), true), day.finish())
     }
 
     @Test fun shortSessionsAreVisible() {
