@@ -34,7 +34,10 @@ class LimitService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
-        if (registered) return
+        if (registered) {
+            recover()
+            return
+        }
         registered = true
         ContextCompat.registerReceiver(this, events, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -55,16 +58,26 @@ class LimitService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
+        if (detector?.isActive == true) {
+            // A switch during refresh invalidates the sampled foreground, not the rule load.
+            pendingWindow = pkg
+            return
+        }
         if (store.state.value.rules.isEmpty() || (pkg == active && timer?.isActive == true)) return
-        if (active == null && detector?.isActive != true && pkg !in store.state.value.rules) return
+        if (active == null && pkg !in store.state.value.rules) return
         switchTo(pkg.takeIf { it in store.state.value.rules && unlocked() })
     }
 
+    private var pendingWindow: String? = null
+
     private fun recover() {
         switchTo(null)
+        pendingWindow = null
         detector = scope.launch {
             try {
-                val pkg = withContext(serial) { store.refresh() }
+                val sampled = withContext(serial) { store.refresh() }
+                val pkg = pendingWindow ?: sampled
+                pendingWindow = null
                 if (pkg != null && pkg in store.state.value.rules && unlocked()) {
                     detector = null
                     switchTo(pkg)

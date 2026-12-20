@@ -20,10 +20,12 @@ import android.widget.Toast
 
 internal class LimitControl(val state: LimitState, val connected: Boolean,
                             val failure: String?, val edit: (String) -> Unit) {
+    val needsRecovery get() = state.loaded && state.rules.isNotEmpty() && inactive != null
+    val enforcing get() = state.loaded && inactive == null
     val inactive get() = when {
         state.error -> "Не удалось обновить расход. Повторите обновление."
         !state.access -> "Нужен доступ к статистике, чтобы сверять расход с начала дня."
-        !connected -> "Служба ScreenStat отключена. Она отслеживает смену приложений и открывает экран блокировки. Текст и содержимое окон не читаются."
+        !connected -> "Служба ScreenStat не подключена. Даже если лимит исчерпан, приложение откроется. Для блокировки службе нужны события смены приложений. Текст и содержимое окон не читаются."
         else -> failure
     }
 }
@@ -37,14 +39,15 @@ internal fun LimitProgress(limit: Limit) {
     val budget = limit.rule.budget
     val locked = limit.spend.locked
     val message = when {
-        locked && control.inactive == null -> "До 00:00"
-        locked -> "Исчерпан · контроль неактивен"
+        locked && control.enforcing -> "Заблокировано до 00:00"
+        locked -> "Исчерпан · блокировка не работает"
         used == null -> "Расход неизвестен"
         else -> "${used * 100 / budget}% · осталось ${durationLabel(limit.left!!)}"
     }
     Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (locked) Icon(Icons.Default.Lock, null, Modifier.size(16.dp), tint = limitColor(1f))
+            if (locked) Icon(if (control.enforcing) Icons.Default.Lock else Icons.Default.Warning,
+                null, Modifier.size(16.dp), tint = limitColor(1f))
             val text = if (used == null) "Лимит ${durationLabel(budget)}" else "${durationLabel(used)} из ${durationLabel(budget)}"
             Text("$text · $message", style = type.bodySmall)
         }
@@ -94,7 +97,7 @@ internal fun ControlStatus() {
         LinearProgressIndicator(Modifier.fillMaxWidth())
     } else if (reason != null) {
         Notice("Контроль лимитов неактивен", reason + if (!control.connected && control.state.access)
-            " В разделе специальных возможностей выберите «ScreenStat · Лимиты». Включение добровольное." else "",
+            " В специальных возможностях включите «ScreenStat · Лимиты». Вернитесь сюда и проверьте статус." else "",
             if (control.state.error) "Обновить" else "Открыть настройки") {
             if (control.state.error) {
                 scope.launch(Dispatchers.IO) { LimitStore.get(context).refresh() }
@@ -115,10 +118,21 @@ internal fun ControlStatus() {
 internal fun LimitsScreen(stats: Statistics) {
     val control = LocalControl.current
     val context = LocalContext.current
+    val activity = androidx.activity.compose.LocalActivity.current as? MainActivity
     var picker by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { ControlStatus() }
+        if (control.state.rules.isNotEmpty() && activity != null) item {
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Убрать ScreenStat из недавних", Modifier.weight(1f), style = type.titleMedium)
+                    Switch(activity.excludeCard, activity::setCardExcluded)
+                }
+                Text("На realme смахивание карточки может отключить службу. Без карточки открывайте ScreenStat по значку. Эта настройка не включает службу и не защищает от остановки системой.",
+                    style = type.bodySmall)
+            }
+        }
         item {
             Button({ picker = true }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
                 Icon(Icons.Default.Add, null)

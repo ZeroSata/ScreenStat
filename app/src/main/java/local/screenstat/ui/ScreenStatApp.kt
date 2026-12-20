@@ -69,6 +69,11 @@ internal fun ScreenStatApp(stats: Statistics, date: LocalDate, busy: Boolean, er
             }
             Header(title, if (subpage) ::back else null,
                 if (section != Section.SETTINGS && !subpage) refresh else null, busy)
+            if (!subpage && section != Section.LIMITS && control.needsRecovery) {
+                TextButton({ section = Section.LIMITS }, Modifier.fillMaxWidth()) {
+                    Text("Блокировка не работает · Восстановить контроль", color = colors.error)
+                }
+            }
             if (error) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Hint("Не удалось обновить данные. Последнее обновление · ${updatedLabel(stats.updated)}", Modifier.weight(1f))
                 TextButton(refresh) { Text("Повторить") }

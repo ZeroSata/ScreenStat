@@ -14,6 +14,19 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
 class LimitClockTest {
+    @Test fun persistedLockDoesNotMeanServiceIsConnected() {
+        val limit = Limit(LimitRule("app", MINUTE), DaySpend("app", 10, MINUTE, locked = true))
+        val state = LimitState(mapOf("app" to limit), access = true, loaded = true)
+        fun status(connected: Boolean, snapshot: LimitState = state) =
+            local.screenstat.ui.LimitControl(snapshot, connected, null) {}
+        assertTrue(status(false).needsRecovery)
+        assertFalse(status(false).enforcing)
+        assertTrue(status(true).enforcing)
+        assertFalse(status(true).needsRecovery)
+        assertTrue(status(true, state.copy(access = false)).needsRecovery)
+        assertFalse(status(false, state.copy(rules = emptyMap())).needsRecovery)
+    }
+
     @Test fun uninterruptedSessionNeedsOnlyOneWakeupWithoutAlerts() {
         val rule = LimitRule("app", 60 * MINUTE)
         val spend = DaySpend("app", 10, 50 * MINUTE)

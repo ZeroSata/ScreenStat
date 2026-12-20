@@ -154,6 +154,15 @@ internal class LimitStore private constructor(private val context: android.app.A
 
     @Synchronized fun check(pkg: String, started: Long): Limit? {
         val rule = dao.rule(pkg) ?: return null
+        // Reopening an exhausted app must not depend on a second full UsageEvents query.
+        val today = java.time.LocalDate.now().toEpochDay()
+        val saved = dao.spend(pkg, today)
+        if (saved?.locked == true && reader.allowed()) {
+            running = null
+            val limit = Limit(rule, saved)
+            state.value = state.value.copy(rules = state.value.rules + (pkg to limit), access = true, error = false)
+            return limit
+        }
         val reading = sample(true)
         if (reading.totals == null) {
             running = null
