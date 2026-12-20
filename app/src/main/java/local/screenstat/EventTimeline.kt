@@ -2,7 +2,8 @@ package local.screenstat
 
 internal enum class Change { RESUME, PAUSE, OFF, ON, LOCK, UNLOCK, SHUTDOWN, BOOT }
 
-internal data class DayUsage(val totals: List<Pair<String, Long>>, val incomplete: Boolean)
+internal data class DayUsage(val totals: List<Pair<String, Long>>, val incomplete: Boolean,
+    val foreground: String? = null)
 
 // Events before start seed state only. The caller supplies events in time order.
 internal class EventTimeline(private val start: Long, private val end: Long) {
@@ -59,6 +60,7 @@ internal class EventTimeline(private val start: Long, private val end: Long) {
 
     fun finish(): DayUsage {
         advance(end)
-        return DayUsage(totals.toList().sortedByDescending { it.second }, incomplete || !hasContext)
+        return DayUsage(totals.toList().sortedByDescending { it.second }, incomplete || !hasContext,
+            if (interactive && unlocked) active.keys.lastOrNull() else null)
     }
 }

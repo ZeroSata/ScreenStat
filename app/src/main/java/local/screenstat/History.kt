@@ -72,9 +72,11 @@ internal abstract class HistoryDao {
         snapshot(day)?.let { it to rows(day) }
 }
 
-@Database(entities = [SavedDay::class, DurationRow::class, SavedApp::class], version = 1)
+@Database(entities = [SavedDay::class, DurationRow::class, SavedApp::class, LimitRule::class, DaySpend::class],
+    version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 internal abstract class History : RoomDatabase() {
     abstract fun dao(): HistoryDao
+    abstract fun limits(): LimitDao
 
     companion object {
         @Volatile private var instance: History? = null

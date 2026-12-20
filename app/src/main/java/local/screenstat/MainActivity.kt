@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refresh() {
+        lifecycleScope.launch(Dispatchers.IO) { LimitStore.get(applicationContext).refresh() }
         val today = LocalDate.now()
         if (date == stats.today) date = today
         date = date.coerceIn(today.minusDays(89), today)

@@ -21,6 +21,7 @@ import local.screenstat.R
 internal enum class Section(val title: String, val icon: ImageVector) {
     HOME("Обзор", Icons.Default.Home),
     HISTORY("История", Icons.Default.DateRange),
+    LIMITS("Лимиты", Icons.Default.Lock),
     SETTINGS("Настройки", Icons.Default.Settings)
 }
 
@@ -29,7 +30,7 @@ internal fun Navigation(section: Section, change: (Section) -> Unit) {
     NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
         Section.entries.forEach { item ->
             NavigationBarItem(selected = item == section, onClick = { change(item) },
-                icon = { Icon(item.icon, null) }, label = { Text(item.title) },
+                icon = { Icon(item.icon, null) }, label = { Text(item.title, style = type.labelSmall) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = colors.secondary,
                     selectedTextColor = colors.secondary, indicatorColor = colors.primaryContainer,
                     unselectedIconColor = colors.onSurfaceVariant, unselectedTextColor = colors.onSurfaceVariant))
@@ -62,7 +63,7 @@ internal fun Map<String, Category>.of(pkg: String) = get(pkg) ?: Category.OTHER
 
 internal fun LazyListScope.breakdown(
     apps: List<AppUsage>, categories: Map<String, Category>, grouped: Boolean,
-    showSystem: Boolean, expanded: MutableState<Category?>, open: (String) -> Unit
+    showSystem: Boolean, expanded: MutableState<Category?>, today: Boolean = false, open: (String) -> Unit
 ) {
     val total = apps.sumOf { it.ms }
     if (grouped) {
@@ -79,7 +80,7 @@ internal fun LazyListScope.breakdown(
             if (active) {
                 items(members.filter { showSystem || !systemComponent(it.pkg) }, key = { "member:${it.pkg}" }) { app ->
                     Column(Modifier.animateItem(tween(180), tween(210), tween(160)).padding(start = 16.dp)) {
-                        UsageItem(app, total, category, open)
+                        UsageItem(app, total, category, open, today)
                     }
                 }
                 if (!showSystem && members.any { systemComponent(it.pkg) }) item {
@@ -89,7 +90,7 @@ internal fun LazyListScope.breakdown(
         }
     } else {
         items(apps.filter { showSystem || !systemComponent(it.pkg) }, key = { it.pkg }) { app ->
-            UsageItem(app, total, categories.of(app.pkg), open)
+            UsageItem(app, total, categories.of(app.pkg), open, today)
         }
         if (!showSystem && apps.any { systemComponent(it.pkg) }) item {
             Hint("Системные компоненты скрыты, их время учтено в сумме.")

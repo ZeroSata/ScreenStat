@@ -63,7 +63,7 @@ internal fun Overview(stats: Statistics, date: LocalDate, list: LazyListState, b
                     Segments(listOf("Приложения", "Категории"), if (grouped) 1 else 0) { grouped = it == 1 }
                     Spacer(Modifier.height(6.dp))
                 }
-                breakdown(apps, categories, grouped, showSystem, expanded, open)
+                breakdown(apps, categories, grouped, showSystem, expanded, date == stats.today, open)
             } else if (!busy && stats.access == true) item {
                 Notice("За этот день нет данных", "Выберите другую дату или повторите обновление. Android хранит события ограниченное время.",
                     if (date == stats.today) "Повторить" else "Сегодня", { if (date == stats.today) refresh() else select(stats.today) })

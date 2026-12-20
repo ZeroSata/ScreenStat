@@ -28,7 +28,7 @@ internal class UsageReader(private val context: Context) {
     private val dao by lazy { History.open(context).dao() }
 
     @Suppress("DEPRECATION")
-    private fun allowed() =
+    fun allowed() =
         context.getSystemService(AppOpsManager::class.java).checkOpNoThrow(
             AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
         ) == AppOpsManager.MODE_ALLOWED
@@ -77,10 +77,18 @@ internal class UsageReader(private val context: Context) {
     }
 
     private fun importDay(date: Long, window: DayWindow, zone: ZoneId, now: Long, closed: Boolean): Boolean {
+        val day = queryDay(window, closed) ?: return false
+        if (day.totals.isEmpty()) return false
+        dao.replace(SavedDay(date, zone.id, now, day.incomplete, closed),
+            day.totals.map { (pkg, time) -> DurationRow(date, pkg, time) })
+        return true
+    }
+
+    fun queryDay(window: DayWindow, closed: Boolean = false): DayUsage? {
         val (from, start, end) = window
         val manager = context.getSystemService(UsageStatsManager::class.java)
         val timeline = EventTimeline(start, end)
-        val events = manager.queryEvents(from, end) ?: return false
+        val events = manager.queryEvents(from, end) ?: return null
         val e = Event()
         var observed = false
         while (events.hasNextEvent() && events.getNextEvent(e)) {
@@ -99,12 +107,8 @@ internal class UsageReader(private val context: Context) {
             timeline.accept(e.timeStamp, change, e.packageName.orEmpty(), e.className.orEmpty())
         }
         // A missing historical day must not inherit 24 hours from an open session.
-        if (closed && !observed) return false
-        val day = timeline.finish()
-        if (day.totals.isEmpty()) return false
-        dao.replace(SavedDay(date, zone.id, now, day.incomplete, closed),
-            day.totals.map { (pkg, time) -> DurationRow(date, pkg, time) })
-        return true
+        if (closed && !observed) return null
+        return timeline.finish()
     }
 
     @Suppress("DEPRECATION")

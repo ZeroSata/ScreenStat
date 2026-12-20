@@ -66,6 +66,7 @@ internal fun AppDetailsScreen(stats: Statistics, pkg: String, date: LocalDate, c
                 }
             }
             Spacer(Modifier.height(14.dp))
+            LimitAction(pkg, date != stats.today)
             Analytics(stats, pkg, date, period, category.color) { period = it }
         }
     }

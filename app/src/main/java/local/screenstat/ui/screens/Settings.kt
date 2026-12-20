@@ -55,7 +55,7 @@ internal fun SettingsScreen(stats: Statistics, showSystem: Boolean, toggleSystem
         }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Очистить историю?") },
-        text = { Text("Дневные итоги ScreenStat будут удалены. Категории, названия приложений и настройки сохранятся. При следующем обновлении Android может вернуть доступную часть истории.") },
+        text = { Text("Дневные итоги ScreenStat будут удалены. Лимиты, их расход и блокировки за сегодня, категории, названия и настройки сохранятся. При следующем обновлении Android может вернуть доступную часть истории.") },
         confirmButton = { TextButton({ confirm = false; clear() }) { Text("Очистить") } },
         dismissButton = { TextButton({ confirm = false }) { Text("Отмена") } })
 }

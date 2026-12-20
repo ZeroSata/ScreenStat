@@ -59,6 +59,17 @@ internal enum class Category(val label: String, val light: Color, val dark: Colo
     val color: Color @Composable get() = if (isSystemInDarkTheme()) dark else light
 }
 
+@Composable
+internal fun limitColor(fraction: Float): Color {
+    val dark = isSystemInDarkTheme()
+    return when {
+        fraction >= 1 -> if (dark) Color(0xFFFF8287) else Color(0xFFC52A3B)
+        fraction >= .9f -> if (dark) Color(0xFFFFAA61) else Color(0xFFC25409)
+        fraction >= .7f -> if (dark) Color(0xFFFFDC58) else Color(0xFF997200)
+        else -> colors.primary
+    }
+}
+
 internal val colors: ColorScheme @Composable get() = MaterialTheme.colorScheme
 internal val type: Typography @Composable get() = MaterialTheme.typography
 

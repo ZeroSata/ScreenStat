@@ -101,7 +101,7 @@ internal fun ShareBar(ms: Long, total: Long, color: Color) {
 }
 
 @Composable
-internal fun UsageItem(app: AppUsage, total: Long, category: Category, open: (String) -> Unit) {
+internal fun UsageItem(app: AppUsage, total: Long, category: Category, open: (String) -> Unit, today: Boolean) {
     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { open(app.pkg) }
         .padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -114,6 +114,7 @@ internal fun UsageItem(app: AppUsage, total: Long, category: Category, open: (St
             Hint(category.label)
             Spacer(Modifier.height(2.dp))
             ShareBar(app.ms, total, category.color)
+            if (today) LocalControl.current.state.rules[app.pkg]?.let { LimitProgress(it) }
         }
     }
 }

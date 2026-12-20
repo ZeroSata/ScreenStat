@@ -32,6 +32,13 @@ internal fun ScreenStatApp(stats: Statistics, date: LocalDate, busy: Boolean, er
     var manage by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var info by rememberSaveable { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { LimitStore.get(context) }
+    val limits by store.state.collectAsState()
+    val connected by store.connected.collectAsState()
+    val failure by store.failure.collectAsState()
+    var editLimit by rememberSaveable { mutableStateOf<String?>(null) }
+    val control = LimitControl(limits, connected, failure) { editLimit = it }
     val holder = rememberSaveableStateHolder()
     val home = rememberLazyListState()
     val subpage = details != null || manage
@@ -48,6 +55,7 @@ internal fun ScreenStatApp(stats: Statistics, date: LocalDate, busy: Boolean, er
         details = pkg
     }
     BackHandler(subpage || section != Section.HOME) { back() }
+    CompositionLocalProvider(LocalControl provides control) {
     Scaffold(containerColor = colors.background, bottomBar = {
         if (!subpage) Navigation(section) { section = it }
     }) { insets ->
@@ -72,6 +80,7 @@ internal fun ScreenStatApp(stats: Statistics, date: LocalDate, busy: Boolean, er
                         Section.HOME.name -> Overview(stats, date, home, busy, showSystem, categories, select,
                             refresh, settings, { open(it, date) }, { info = true })
                         Section.HISTORY.name -> HistoryScreen(stats, categories, showSystem, ::open)
+                        Section.LIMITS.name -> LimitsScreen(stats)
                         Section.SETTINGS.name -> SettingsScreen(stats, showSystem, toggleSystem, settings,
                             { manage = true }, { info = true }, clear)
                         "manage" -> ManageCategories(stats, categories) { editing = it }
@@ -83,6 +92,10 @@ internal fun ScreenStatApp(stats: Statistics, date: LocalDate, busy: Boolean, er
                 }
             }
         }
+    }
+    editLimit?.let { pkg ->
+        LimitEditor(pkg, stats.catalog[pkg], store) { editLimit = null }
+    }
     }
     if (info) InfoDialog { info = false }
     editing?.let { pkg ->

@@ -1,0 +1,166 @@
+package local.screenstat.ui
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.*
+import local.screenstat.*
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
+
+internal class LimitControl(val state: LimitState, val connected: Boolean,
+                            val failure: String?, val edit: (String) -> Unit) {
+    val inactive get() = when {
+        state.error -> "Не удалось обновить расход. Повторите обновление."
+        !state.access -> "Нужен доступ к статистике, чтобы сверять расход с начала дня."
+        !connected -> "Служба ScreenStat отключена. Она отслеживает смену приложений и открывает экран блокировки. Текст и содержимое окон не читаются."
+        else -> failure
+    }
+}
+
+internal val LocalControl = compositionLocalOf { LimitControl(LimitState(), false, null) {} }
+
+@Composable
+internal fun LimitProgress(limit: Limit) {
+    val control = LocalControl.current
+    val used = limit.spend.used
+    val budget = limit.rule.budget
+    val locked = limit.spend.locked
+    val message = when {
+        locked && control.inactive == null -> "До 00:00"
+        locked -> "Исчерпан · контроль неактивен"
+        used == null -> "Расход неизвестен"
+        else -> "${used * 100 / budget}% · осталось ${durationLabel(limit.left!!)}"
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (locked) Icon(Icons.Default.Lock, null, Modifier.size(16.dp), tint = limitColor(1f))
+            val text = if (used == null) "Лимит ${durationLabel(budget)}" else "${durationLabel(used)} из ${durationLabel(budget)}"
+            Text("$text · $message", style = type.bodySmall)
+        }
+        if (used != null) LinearProgressIndicator(progress = { (used.toFloat() / budget).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(7.dp), color = limitColor(used.toFloat() / budget),
+            trackColor = colors.outlineVariant, drawStopIndicator = {})
+    }
+}
+
+@Composable
+internal fun LimitAction(pkg: String, historical: Boolean) {
+    val context = LocalContext.current
+    val control = LocalControl.current
+    val existing = control.state.rules[pkg]
+    val allowed by produceState(false, pkg) {
+        value = withContext(Dispatchers.IO) { runCatching { SafeTargets(context).allowed(pkg) }.getOrDefault(false) }
+    }
+    if (!allowed && existing == null) return
+    if (existing != null) LimitProgress(existing)
+    if (historical) Hint("Лимит действует с сегодняшнего дня")
+    if (control.inactive != null && control.state.loaded) Hint("Контроль лимитов неактивен · проверьте раздел «Лимиты»")
+    if (existing?.spend?.locked != true) OutlinedButton({ control.edit(pkg) }, Modifier.fillMaxWidth()) {
+        Text(if (existing == null) "Установить лимит" else "Изменить лимит")
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+internal fun LimitIdentity(pkg: String, known: AppUsage?) {
+    val context = LocalContext.current
+    val app by produceState(known ?: AppUsage(pkg, pkg, null, 0), pkg, known) {
+        if (value.icon == null) value = withContext(Dispatchers.IO) { context.appIdentity(pkg) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppIcon(app)
+        Text(app.name, Modifier.weight(1f), style = type.titleMedium)
+    }
+}
+
+@Composable
+internal fun ControlStatus() {
+    val context = LocalContext.current
+    val control = LocalControl.current
+    val reason = control.inactive
+    val scope = rememberCoroutineScope()
+    if (!control.state.loaded) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+    } else if (reason != null) {
+        Notice("Контроль лимитов неактивен", reason + if (!control.connected && control.state.access)
+            " В разделе специальных возможностей выберите «ScreenStat · Лимиты». Включение добровольное." else "",
+            if (control.state.error) "Обновить" else "Открыть настройки") {
+            if (control.state.error) {
+                scope.launch(Dispatchers.IO) { LimitStore.get(context).refresh() }
+            } else try {
+                context.startActivity(Intent(if (!control.state.access) Settings.ACTION_USAGE_ACCESS_SETTINGS
+                    else Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } catch (_: RuntimeException) {
+                Toast.makeText(context, "Откройте настройки доступа Android вручную", Toast.LENGTH_LONG).show()
+            }
+        }
+    } else {
+        Hint("Контроль включён · новый отсчёт в 00:00")
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LimitsScreen(stats: Statistics) {
+    val control = LocalControl.current
+    val context = LocalContext.current
+    var picker by rememberSaveable { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { ControlStatus() }
+        item {
+            Button({ picker = true }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+                Icon(Icons.Default.Add, null)
+                Text("Добавить лимит")
+            }
+        }
+        if (control.state.rules.isEmpty()) item {
+            Notice("Дневные лимиты", "Выберите приложение и время на каждый день. Учитывается весь расход с полуночи. Исчерпанный лимит нельзя изменить до завтра.")
+        }
+        items(control.state.rules.values.sortedBy { it.left ?: Long.MAX_VALUE }, key = { it.rule.pkg }) { limit ->
+            val pkg = limit.rule.pkg
+            Panel {
+                LimitIdentity(pkg, stats.catalog[pkg])
+                LimitProgress(limit)
+                if (!limit.spend.locked) TextButton({ control.edit(pkg) }) { Text("Изменить лимит") }
+                else Hint("Изменения доступны с 00:00")
+            }
+        }
+    }
+    if (picker) {
+        ModalBottomSheet(onDismissRequest = { picker = false }, sheetState = rememberModalBottomSheetState(true)) {
+            val choices by produceState<List<AppUsage>?>(null) {
+                value = withContext(Dispatchers.IO) { runCatching { SafeTargets(context).list() }.getOrDefault(emptyList()) }
+            }
+            var query by rememberSaveable { mutableStateOf("") }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).imePadding()) {
+                Text("Выберите приложение", style = type.titleLarge)
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    singleLine = true, label = { Text("Поиск по названию") })
+                val filtered = remember(choices, query, control.state.rules) {
+                    choices?.filter { it.pkg !in control.state.rules && it.name.contains(query.trim(), true) }
+                }
+                if (filtered == null) LinearProgressIndicator()
+                else if (filtered.isEmpty()) Text("Нет доступных приложений")
+                else LazyColumn(Modifier.fillMaxHeight(.72f)) {
+                    items(filtered, key = { it.pkg }) { app ->
+                        Box(Modifier.fillMaxWidth().clickable { picker = false; control.edit(app.pkg) }.padding(vertical = 10.dp)) {
+                            LimitIdentity(app.pkg, stats.catalog[app.pkg] ?: app)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

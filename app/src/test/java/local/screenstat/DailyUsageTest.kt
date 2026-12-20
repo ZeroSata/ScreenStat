@@ -79,7 +79,7 @@ class DailyUsageTest {
         day.accept(10, Change.SHUTDOWN)
         day.accept(80, Change.BOOT)
         day.accept(90, Change.RESUME, "b")
-        assertEquals(DayUsage(listOf("a" to 10L, "b" to 10L), true), day.finish())
+        assertEquals(DayUsage(listOf("a" to 10L, "b" to 10L), true, "b"), day.finish())
     }
 
     @Test fun unexpectedBootDiscardsUnclosedInterval() {
