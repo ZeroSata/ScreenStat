@@ -26,6 +26,18 @@ internal fun shouldReplace(old: SavedDay?, next: SavedDay): Boolean =
 
 @Dao
 internal abstract class HistoryDao {
+    @Query("SELECT * FROM days WHERE day BETWEEN :first AND :last")
+    abstract fun days(first: Long, last: Long): List<SavedDay>
+
+    @Query("SELECT * FROM durations WHERE day BETWEEN :first AND :last")
+    abstract fun durations(first: Long, last: Long): List<DurationRow>
+
+    @Transaction
+    open fun range(first: Long, last: Long) = days(first, last) to durations(first, last)
+
+    @Query("DELETE FROM days")
+    abstract fun clearDays()
+
     @Query("SELECT * FROM days WHERE day = :day")
     abstract fun snapshot(day: Long): SavedDay?
 

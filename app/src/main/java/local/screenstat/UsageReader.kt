@@ -3,7 +3,6 @@ package local.screenstat
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
 import android.app.usage.UsageEvents.Event
-import android.os.Build
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -14,17 +13,8 @@ import java.time.LocalDate
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 internal data class AppUsage(val pkg: String, val name: String, val icon: Bitmap?, val ms: Long)
-
-internal sealed interface Screen {
-    data object Loading : Screen
-    data object Permission : Screen
-    data object Empty : Screen
-    data object Error : Screen
-    data class Data(val apps: List<AppUsage>, val note: String, val denied: Boolean) : Screen
-}
 
 internal class UsageReader(private val context: Context) {
     private val pm = context.packageManager
@@ -36,12 +26,33 @@ internal class UsageReader(private val context: Context) {
             AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
         ) == AppOpsManager.MODE_ALLOWED
 
-    fun read(daysAgo: Int): Screen = try {
-        load(daysAgo)
-    } catch (_: SecurityException) {
-        Screen.Permission
-    } catch (_: RuntimeException) {
-        Screen.Error
+    private val catalog = mutableMapOf<String, AppUsage>()
+
+    fun read(date: LocalDate?, stale: LocalDate? = null): Statistics {
+        val zone = ZoneId.systemDefault()
+        val now = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val last = today.toEpochDay()
+        val first = last - 89
+        dao.expire(first)
+        val access = allowed()
+        var outdated = stale
+        if (date != null && access) {
+            val day = date.toEpochDay().coerceIn(first, last)
+            val offset = (last - day).toInt()
+            if (!importDay(day, dayWindow(now, zone, offset), zone, now, offset > 0) ||
+                dao.snapshot(day)?.updated != now) outdated = date
+        }
+        val (metadata, rows) = dao.range(first, last)
+        val grouped = rows.groupBy { it.day }
+        val records = metadata.associate { saved ->
+            LocalDate.ofEpochDay(saved.day) to DailyRecord(saved,
+                grouped[saved.day].orEmpty().associate { it.pkg to it.ms })
+        }
+        val packages = rows.mapTo(mutableSetOf()) { it.pkg }
+        catalog.keys.retainAll(packages)
+        packages.forEach { pkg -> catalog.getOrPut(pkg) { describe(pkg) } }
+        return Statistics(today, records, catalog.toMap(), access, outdated)
     }
 
     suspend fun backfill(): Boolean {
@@ -56,28 +67,6 @@ internal class UsageReader(private val context: Context) {
             importDay(date, dayWindow(now, zone, offset), zone, now, true)
         }
         return true
-    }
-
-    private fun load(daysAgo: Int): Screen {
-        val zone = ZoneId.systemDefault()
-        val now = System.currentTimeMillis()
-        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
-        val date = today - daysAgo
-        dao.expire(today - 89)
-        val denied = !allowed()
-        val fresh = !denied && importDay(date, dayWindow(now, zone, daysAgo), zone, now, daysAgo > 0)
-        val (saved, rows) = dao.load(date) ?: return if (denied) Screen.Permission else Screen.Empty
-        val apps = rows.map { describe(it.pkg, it.ms) }
-        val format = DateTimeFormatter.ofPattern("dd.MM HH:mm").withZone(zone)
-        val note = buildString {
-            append("События за ${LocalDate.ofEpochDay(date).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}")
-            append(" · Обновлено ${format.format(Instant.ofEpochMilli(saved.updated))}")
-            if (!fresh || saved.updated != now) append("\nПоказаны сохранённые данные.")
-            if (saved.zone != zone.id) append("\nЧасовой пояс при сборе — ${saved.zone}.")
-            if (saved.incomplete || (!saved.closed && daysAgo > 0)) append("\nВозможны пропуски в истории событий.")
-            if (Build.VERSION.SDK_INT < 28) append("\nНет событий блокировки экрана.")
-        }
-        return Screen.Data(apps, note, denied)
     }
 
     private fun importDay(date: Long, window: DayWindow, zone: ZoneId, now: Long, closed: Boolean): Boolean {
@@ -112,9 +101,9 @@ internal class UsageReader(private val context: Context) {
     }
 
     @Suppress("DEPRECATION")
-    private fun describe(pkg: String, ms: Long): AppUsage {
+    private fun describe(pkg: String): AppUsage {
         val previous = dao.label(pkg)
-        val fallback = AppUsage(pkg, previous ?: pkg, null, ms)
+        val fallback = AppUsage(pkg, previous ?: pkg, null, 0)
         return try {
             val info = pm.getApplicationInfo(pkg, 0)
             val name = info.loadLabel(pm).toString().ifBlank { pkg }
@@ -124,7 +113,7 @@ internal class UsageReader(private val context: Context) {
             } catch (_: RuntimeException) {
                 null
             }
-            AppUsage(pkg, name, icon, ms)
+            AppUsage(pkg, name, icon, 0)
         } catch (_: PackageManager.NameNotFoundException) {
             fallback
         } catch (_: SecurityException) {

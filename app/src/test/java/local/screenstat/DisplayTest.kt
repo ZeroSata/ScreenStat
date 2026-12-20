@@ -1,0 +1,103 @@
+package local.screenstat
+
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
+import local.screenstat.ui.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.ZoneId
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w360dp-h800dp")
+class DisplayTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    private val date = LocalDate.now()
+    private val longName = "Очень длинное название приложения для проверки переноса текста и доступности"
+    private val pkg = "test.long.title"
+
+    private fun render(access: Boolean = true, initial: LocalDate = date, clear: () -> Unit = {}) {
+        val records = listOf(0L, 1L, 89L).associate { offset ->
+            val day = date.minusDays(offset)
+            val meta = SavedDay(day.toEpochDay(), ZoneId.systemDefault().id, System.currentTimeMillis(), false, true)
+            day to DailyRecord(meta, mapOf(pkg to if (offset == 1L) 0L else 3720000L))
+        }
+        val stats = Statistics(date, records, mapOf(pkg to AppUsage(pkg, longName, null, 0)), access)
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 1.4f)) {
+                    var selected by remember { mutableStateOf(initial) }
+                    var category by remember { mutableStateOf(Category.OTHER) }
+                    ScreenStatTheme {
+                        ScreenStatApp(stats, selected, false, false, true, mapOf(pkg to category),
+                            { selected = it }, {}, {}, {}, { _, value -> category = value }, clear)
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun longNameAndCategoryAtLargeFont() {
+        render()
+        compose.onNodeWithText(longName).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Изменить категорию").performClick()
+        compose.onNodeWithText("Браузеры").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.onNodeWithText("Браузеры").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("1 ч 2 мин").assertCountEquals(2)
+    }
+
+    @Test fun zeroAndMissingDay() {
+        render()
+        compose.onNodeWithContentDescription("Следующий день").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Предыдущий день").performClick()
+        compose.onAllNodesWithText("0 мин").assertCountEquals(2)
+        compose.onNodeWithContentDescription("Предыдущий день").performClick()
+        compose.onNodeWithText("За этот день нет данных").assertExists()
+    }
+
+    @Test fun savedDataWithRevokedPermission() {
+        render(access = false)
+        compose.onNodeWithText("Доступ отключён").assertExists()
+        compose.onNodeWithText("Открыть настройки").assertExists()
+        compose.onNodeWithText("Время в приложениях").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun earliestDayIsIncludedAndPreviousDayDisabled() {
+        render(initial = date.minusDays(89))
+        compose.onNodeWithContentDescription("Предыдущий день").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Следующий день").assertIsEnabled()
+        compose.onAllNodesWithText("1 ч 2 мин").assertCountEquals(2)
+    }
+
+    @Test fun clearNeedsExplicitConfirmation() {
+        var clears = 0
+        render { clears++ }
+        compose.onNodeWithText("Настройки").performClick()
+        compose.onNodeWithText("Очистить историю").performScrollTo().performClick()
+        compose.onNodeWithText("Отмена").performClick()
+        compose.runOnIdle { check(clears == 0) }
+        compose.onNodeWithText("Очистить историю").performClick()
+        compose.onNodeWithText("Очистить").performClick()
+        compose.runOnIdle { check(clears == 1) }
+    }
+
+    @Test fun historyKeepsPeriodAndShowsUnknownDates() {
+        render()
+        compose.onNodeWithText("История").performClick()
+        compose.onNodeWithText("90 дней").performClick()
+        compose.onNodeWithText("Дней с записями · 3 из 90", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Обзор").performClick()
+        compose.onNodeWithText("История").performClick()
+        compose.onNodeWithText("90 дней").assertIsSelected()
+    }
+}

@@ -1,0 +1,7 @@
+<resources>
+    <color name="brand">#7C3AED</color>
+    <style name="ScreenStatTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F7F7FA</item>
+        <item name="android:colorAccent">@color/brand</item>
+    </style>
+</resources>
