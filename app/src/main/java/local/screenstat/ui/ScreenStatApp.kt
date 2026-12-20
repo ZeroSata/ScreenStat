@@ -36,9 +36,11 @@ internal fun ScreenStatApp(stats: Statistics, date: LocalDate, busy: Boolean, er
     val store = remember { LimitStore.get(context) }
     val limits by store.state.collectAsState()
     val connected by store.connected.collectAsState()
+    val backup by store.backup.collectAsState()
+    val backupError by store.backupError.collectAsState()
     val failure by store.failure.collectAsState()
     var editLimit by rememberSaveable { mutableStateOf<String?>(null) }
-    val control = LimitControl(limits, connected, failure) { editLimit = it }
+    val control = LimitControl(limits, connected || backup, if (connected) failure else backupError) { editLimit = it }
     val holder = rememberSaveableStateHolder()
     val home = rememberLazyListState()
     val subpage = details != null || manage

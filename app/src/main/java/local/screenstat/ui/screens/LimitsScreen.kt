@@ -113,7 +113,9 @@ internal fun ControlStatus() {
             }
         }
     } else {
-        Hint("Контроль включён · новый отсчёт в 00:00")
+        val backup by LimitStore.get(context).backup.collectAsState()
+        Hint(if (backup) "Резервный контроль включён · возможна задержка блокировки"
+            else "Контроль включён · новый отсчёт в 00:00")
     }
 }
 
@@ -197,6 +199,26 @@ private fun BackgroundSetup() {
             running -> "Фоновый режим запущен. Статус блокировки указан в уведомлении."
             else -> "Показывает связь со службой и повышает приоритет процесса. Прошивка всё равно может его остановить."
         })
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            val revision by LimitMonitor.recheck.collectAsState()
+            val granted = remember(revision) { Settings.canDrawOverlays(context) }
+            val failure by LimitStore.get(context).backupError.collectAsState()
+            Text("Резервный контроль", style = type.titleMedium)
+            Text("Если Android потеряет связь с включённой службой, фоновый режим проверит события приложений с лимитами. Доступ «Поверх других приложений» нужен для запуска экрана блокировки. При выключенной службе или остановке всего процесса резерв не действует.", style = type.bodySmall)
+            Hint(failure ?: when {
+                !enabled -> "Сначала включите постоянное уведомление."
+                !granted -> "Нужен доступ для показа экрана блокировки."
+                else -> "Доступ выдан. Резерв включается автоматически при потере связи."
+            })
+            OutlinedButton({
+                try {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.fromParts("package", context.packageName, null)))
+                } catch (_: RuntimeException) {
+                    Toast.makeText(context, "Откройте специальный доступ Android вручную", Toast.LENGTH_LONG).show()
+                }
+            }) { Text("Поверх других приложений") }
+        }
         if (realme) Text("В недавних приложениях нажмите ⋮ на карточке ScreenStat и выберите «Закрепить» или «Заблокировать». Проверьте значок замка. Иначе «Закрыть все» может отключить службу.", style = type.bodyMedium)
         Text("В сведениях о ScreenStat откройте расход батареи. Разрешите фоновую работу и автозапуск, если эти пункты доступны.", style = type.bodyMedium)
         OutlinedButton({

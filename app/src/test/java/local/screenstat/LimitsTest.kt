@@ -14,6 +14,39 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
 class LimitClockTest {
+    @Test fun backupPanelLeavesSettingsAndOtherAppsAlone() {
+        val guard = ForegroundGuard("limited")
+        guard.accept("limited", false)
+        assertFalse(guard.matches)
+        guard.accept("limited", true)
+        guard.accept("com.android.settings", true)
+        assertFalse(guard.matches)
+        guard.accept("com.android.settings", false)
+        assertFalse(guard.matches)
+        guard.accept("limited", true)
+        guard.accept("previous", false)
+        assertTrue(guard.matches)
+        guard.accept("other", true)
+        assertFalse(guard.matches)
+    }
+
+    @Test fun backupOnlyRunsForLostBindingWithAllPermissions() {
+        assertTrue(backupAllowed(false, true, true, true))
+        assertFalse(backupAllowed(true, true, true, true))
+        assertFalse(backupAllowed(false, false, true, true))
+        assertFalse(backupAllowed(false, true, false, true))
+        assertFalse(backupAllowed(false, true, true, false))
+    }
+
+    @Test fun backupChecksAtRemainingTimeOrLocalMidnight() {
+        val rule = LimitRule("app", MINUTE)
+        val limit = Limit(rule, DaySpend("app", 10, MINUTE - 1200))
+        assertEquals(1300L, backupDeadline(100, limit, 2000))
+        assertEquals(900L, backupDeadline(100, limit, 900))
+        assertEquals(2000L, backupDeadline(100, null, 2000))
+        assertEquals(2000L, backupDeadline(100, limit.copy(spend = limit.spend.copy(locked = true)), 2000))
+    }
+
     @Test fun monitorNeverClaimsProtectionForAnUnboundService() {
         val limit = Limit(LimitRule("app", MINUTE), DaySpend("app", 10, MINUTE, locked = true))
         val state = LimitState(mapOf("app" to limit), access = true, loaded = true)

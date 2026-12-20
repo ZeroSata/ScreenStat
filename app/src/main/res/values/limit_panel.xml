@@ -1,0 +1,3 @@
+<resources>
+    <string name="limit_panel_until_midnight">До 00:00 осталось %1$s</string>
+</resources>

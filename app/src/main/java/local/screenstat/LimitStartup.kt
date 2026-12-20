@@ -17,8 +17,8 @@ class LimitStartup : BroadcastReceiver() {
                 LimitMonitor.resumeIfEnabled(app)
                 val store = LimitStore.get(app)
                 // A binding triggers its own recovery. Give Android time to bind on boot.
-                withTimeoutOrNull(4000) { store.connected.first { it } }
-                if (store.connected.value) return@launch
+                withTimeoutOrNull(4000) { kotlinx.coroutines.flow.combine(store.connected, store.backup) { a, b -> a || b }.first { it } }
+                if (store.enforcing) return@launch
                 val manager = app.getSystemService(NotificationManager::class.java)
                 if (!manager.areNotificationsEnabled()) return@launch
                 manager.createNotificationChannel(NotificationChannel(CHANNEL,
@@ -32,7 +32,7 @@ class LimitStartup : BroadcastReceiver() {
                     .setContentText("Откройте ScreenStat и проверьте раздел «Лимиты».")
                     .setContentIntent(open).setAutoCancel(true).build()
                 manager.notify(CHANNEL, 1, notification)
-                if (store.connected.value) clearWarning(app)
+                if (store.enforcing) clearWarning(app)
             } catch (e: RuntimeException) {
                 android.util.Log.w("ScreenStatLimit", "Startup check unavailable", e)
             } finally {

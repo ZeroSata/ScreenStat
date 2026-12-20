@@ -80,6 +80,9 @@ internal class LimitStore private constructor(private val context: android.app.A
     private val reader = UsageReader(context)
     val state = MutableStateFlow(LimitState())
     val connected = MutableStateFlow(false)
+    val backup = MutableStateFlow(false)
+    val backupError = MutableStateFlow<String?>(null)
+    val enforcing get() = connected.value || backup.value
     val failure = MutableStateFlow<String?>(null)
     val revision = MutableStateFlow(0L)
     private var running: Session? = null

@@ -12,8 +12,8 @@ android {
         applicationId = "local.screenstat"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.6.3"
+        versionCode = 11
+        versionName = "0.6.5"
     }
     buildFeatures { compose = true; buildConfig = true }
     testOptions.unitTests.isIncludeAndroidResources = true

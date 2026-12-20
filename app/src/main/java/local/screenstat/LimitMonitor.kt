@@ -13,7 +13,7 @@ internal fun Context.limitAccessEnabled(): Boolean {
         ?.split(':')?.any { ComponentName.unflattenFromString(it) == target } == true
 }
 
-internal enum class MonitorStatus { WAITING, ACTIVE, DISCONNECTED, UNAVAILABLE, EMPTY }
+internal enum class MonitorStatus { WAITING, ACTIVE, BACKUP, DISCONNECTED, UNAVAILABLE, EMPTY }
 
 internal fun monitorStatus(state: LimitState, connected: Boolean, failure: String?) = when {
     state.loaded && !state.error && state.rules.isEmpty() -> MonitorStatus.EMPTY
@@ -24,7 +24,7 @@ internal fun monitorStatus(state: LimitState, connected: Boolean, failure: Strin
     else -> MonitorStatus.ACTIVE
 }
 
-// Shares the enforcement process. No window polling, wake lock or permission changes.
+// Shares the enforcement process. No wake lock or permission changes.
 class LimitMonitor : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val manager by lazy { getSystemService(NotificationManager::class.java) }
@@ -52,7 +52,13 @@ class LimitMonitor : Service() {
                 stopSelf()
                 return@launch
             }
-            combine(store.state, store.connected, store.failure, ::monitorStatus)
+            if (android.os.Build.VERSION.SDK_INT >= 35) launch {
+                BackupLimits(this@LimitMonitor, store).watch()
+            }
+            combine(store.state, store.connected, store.failure, store.backup) { state, connected, error, backup ->
+                if (backup && !connected && state.rules.isNotEmpty()) MonitorStatus.BACKUP
+                else monitorStatus(state, connected, error)
+            }
                 .distinctUntilChanged().collectLatest { status ->
                     if (status == MonitorStatus.EMPTY) {
                         stopSelf()
@@ -70,6 +76,7 @@ class LimitMonitor : Service() {
     private fun notification(status: MonitorStatus): Notification {
         val message = when (status) {
             MonitorStatus.ACTIVE -> "Контроль лимитов работает"
+            MonitorStatus.BACKUP -> "Резервный контроль через статистику"
             MonitorStatus.DISCONNECTED -> "Нет связи со службой. Проверьте «Лимиты»"
             MonitorStatus.UNAVAILABLE -> "Контроль недоступен. Проверьте «Лимиты»"
             else -> "Проверка контроля лимитов…"
@@ -92,6 +99,7 @@ class LimitMonitor : Service() {
         private const val ID = 23
         internal val running = MutableStateFlow(false)
         internal val unavailable = MutableStateFlow(false)
+        internal val recheck = MutableStateFlow(0L)
         private fun prefs(context: Context) = context.getSharedPreferences(CHANNEL, MODE_PRIVATE)
         internal fun enabled(context: Context) = prefs(context).getBoolean("enabled", false)
 
@@ -103,6 +111,7 @@ class LimitMonitor : Service() {
         }
 
         internal fun resumeIfEnabled(context: Context) {
+            recheck.update { it + 1 }
             if (!enabled(context) || running.value) return
             try {
                 context.startForegroundService(Intent(context, LimitMonitor::class.java))

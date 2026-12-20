@@ -45,7 +45,7 @@ class BlockedActivity : ComponentActivity() {
         val store = LimitStore.get(this)
         val limit = store.state.value.rules[pkg]
         if (limit == null || !limit.spend.locked || limit.spend.day != LocalDate.now().toEpochDay() ||
-            !store.connected.value || !unlocked()) return finish()
+            !store.enforcing || !unlocked()) return finish()
         val app = appIdentity(pkg)
         if (BuildConfig.DEBUG) {
             val due = source.getLongExtra("due", -1)
@@ -57,10 +57,11 @@ class BlockedActivity : ComponentActivity() {
         setContent {
             ScreenStatTheme {
                 val connected by store.connected.collectAsState()
+                val backup by store.backup.collectAsState()
                 val status by store.state.collectAsState()
                 var remaining by remember(pkg) { mutableLongStateOf(untilMidnight()) }
-                LaunchedEffect(connected, status, pkg) {
-                    while (connected && status.access && status.rules[pkg]?.spend?.locked == true &&
+                LaunchedEffect(connected, backup, status, pkg) {
+                    while ((connected || backup) && status.access && status.rules[pkg]?.spend?.locked == true &&
                         LocalDate.now().toEpochDay() == limit.spend.day) {
                         remaining = untilMidnight()
                         delay(((remaining - 1) % MINUTE + 1).coerceAtLeast(1))
