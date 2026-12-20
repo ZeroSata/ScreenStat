@@ -50,7 +50,11 @@ internal enum class Category(val label: String, val light: Color, val dark: Colo
     GAMES("Игры", Color(0xFFD87515), Color(0xFFFFB05C)),
     WORK("Работа и учёба", Color(0xFF209268), Color(0xFF5FD5A8)),
     WEB("Браузеры", Color(0xFF3665DA), Color(0xFF81A7FF)),
-    OTHER("Другое", Color(0xFF848495), Color(0xFFA1A1B2));
+    OTHER("Другое", Color(0xFF848495), Color(0xFFA1A1B2)),
+    SHOPPING("Покупки", Color(0xFFBF397A), Color(0xFFFF93CC)),
+    NAVIGATION("Навигация", Color(0xFF087F80), Color(0xFF49D7CB)),
+    PHOTO("Фото и видео", Color(0xFF9B42C5), Color(0xFFE199FC)),
+    SYSTEM("Системные", Color(0xFF4F657D), Color(0xFF92B6DA));
 
     val color: Color @Composable get() = if (isSystemInDarkTheme()) dark else light
 }

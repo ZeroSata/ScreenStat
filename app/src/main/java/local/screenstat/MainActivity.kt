@@ -27,7 +27,8 @@ class MainActivity : ComponentActivity() {
     private var error by mutableStateOf(false)
     private var importFailed by mutableStateOf(false)
     private var showSystem by mutableStateOf(true)
-    private val categories = mutableStateMapOf<String, Category>()
+    private val overrides by lazy { CategoryOverrides(prefs) }
+    private val manual = mutableStateMapOf<String, Category>()
     private var request: Job? = null
     private var rollover: Job? = null
     private var importJob: Job? = null
@@ -39,19 +40,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         savedInstanceState?.let { date = LocalDate.ofEpochDay(it.getLong("date", date.toEpochDay())) }
         showSystem = prefs.getBoolean("system", true)
-        prefs.all.forEach { (key, value) ->
-            if (key.startsWith("cat:")) Category.entries.find { it.name == value }?.let {
-                categories[key.removePrefix("cat:")] = it
-            }
-        }
+        manual.putAll(overrides.load())
         setContent {
             ScreenStatTheme {
-                ScreenStatApp(stats, date, busy, error || importFailed, showSystem, categories.toMap(),
+                ScreenStatApp(stats, date, busy, error || importFailed, showSystem, manual.toMap(),
                     select = { date = it; refresh() }, refresh = ::refresh, settings = ::openSettings,
                     toggleSystem = { value -> showSystem = value; prefs.edit { putBoolean("system", value) } },
                     assign = { pkg, category ->
-                        categories[pkg] = category
-                        prefs.edit { putString("cat:$pkg", category.name) }
+                        overrides.save(pkg, category)
+                        if (category == null) manual.remove(pkg) else manual[pkg] = category
                     }, clear = ::clearHistory)
             }
         }

@@ -21,7 +21,7 @@ class DisplayTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val date = LocalDate.now()
     private val longName = "Очень длинное название приложения для проверки переноса текста и доступности"
-    private val pkg = "test.long.title"
+    private val pkg = "org.telegram.messenger"
 
     private fun render(access: Boolean = true, initial: LocalDate = date, clear: () -> Unit = {}) {
         val records = listOf(0L, 1L, 89L).associate { offset ->
@@ -35,9 +35,9 @@ class DisplayTest {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, 1.4f)) {
                     var selected by remember { mutableStateOf(initial) }
-                    var category by remember { mutableStateOf(Category.OTHER) }
+                    var category by remember { mutableStateOf<Category?>(null) }
                     ScreenStatTheme {
-                        ScreenStatApp(stats, selected, false, false, true, mapOf(pkg to category),
+                        ScreenStatApp(stats, selected, false, false, true, category?.let { mapOf(pkg to it) }.orEmpty(),
                             { selected = it }, {}, {}, {}, { _, value -> category = value }, clear)
                     }
                 }
@@ -63,6 +63,34 @@ class DisplayTest {
         compose.onAllNodesWithText("0 мин").assertCountEquals(2)
         compose.onNodeWithContentDescription("Предыдущий день").performClick()
         compose.onNodeWithText("За этот день нет данных").assertExists()
+    }
+
+    @Test fun resetRestoresAutomaticCategoryAcrossDates() {
+        render()
+        compose.onNodeWithText(longName).performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Изменить категорию").performClick()
+        compose.onNodeWithText("Другое").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.onNodeWithText("Другое").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Предыдущий день").performScrollTo().performClick()
+        compose.onNodeWithText("Другое").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Изменить категорию").performClick()
+        compose.onNodeWithText("Определять автоматически").performClick()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.onNodeWithText("Общение").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("0 мин").assertCountEquals(2)
+    }
+
+    @Test fun legacyManualPreferenceSurvivesReloadUntilExplicitReset() {
+        val prefs = compose.activity.getSharedPreferences("legacy-test", 0)
+        prefs.edit().putString("cat:$pkg", "OTHER").putBoolean("system", false).apply()
+        val store = CategoryOverrides(prefs)
+        check(store.load()[pkg] == Category.OTHER)
+        store.save(pkg, Category.WORK)
+        check(CategoryOverrides(prefs).load()[pkg] == Category.WORK)
+        store.save(pkg, null)
+        check(!prefs.contains("cat:$pkg") && !prefs.getBoolean("system", true))
+        check(AppCategoryResolver.resolve(pkg, CategoryOverrides(prefs).load()[pkg]) == Category.CHAT)
     }
 
     @Test fun savedDataWithRevokedPermission() {

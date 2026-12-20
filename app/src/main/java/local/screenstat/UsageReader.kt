@@ -4,6 +4,7 @@ import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
 import android.app.usage.UsageEvents.Event
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Process
@@ -14,7 +15,13 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.time.ZoneId
 
-internal data class AppUsage(val pkg: String, val name: String, val icon: Bitmap?, val ms: Long)
+internal data class AppUsage(
+    val pkg: String,
+    val name: String,
+    val icon: Bitmap?,
+    val ms: Long,
+    val androidCategory: Int = ApplicationInfo.CATEGORY_UNDEFINED
+)
 
 internal class UsageReader(private val context: Context) {
     private val pm = context.packageManager
@@ -113,7 +120,7 @@ internal class UsageReader(private val context: Context) {
             } catch (_: RuntimeException) {
                 null
             }
-            AppUsage(pkg, name, icon, 0)
+            AppUsage(pkg, name, icon, 0, info.category)
         } catch (_: PackageManager.NameNotFoundException) {
             fallback
         } catch (_: SecurityException) {

@@ -19,8 +19,13 @@ import local.screenstat.*
 
 @Composable
 internal fun ScreenStatApp(stats: Statistics, date: LocalDate, busy: Boolean, error: Boolean,
-    showSystem: Boolean, categories: Map<String, Category>, select: (LocalDate) -> Unit, refresh: () -> Unit,
-    settings: () -> Unit, toggleSystem: (Boolean) -> Unit, assign: (String, Category) -> Unit, clear: () -> Unit) {
+    showSystem: Boolean, manual: Map<String, Category>, select: (LocalDate) -> Unit, refresh: () -> Unit,
+    settings: () -> Unit, toggleSystem: (Boolean) -> Unit, assign: (String, Category?) -> Unit, clear: () -> Unit) {
+    val categories = remember(stats.catalog, manual) {
+        stats.catalog.mapValues { (pkg, app) ->
+            AppCategoryResolver.resolve(pkg, manual[pkg], app.androidCategory)
+        }
+    }
     var section by rememberSaveable { mutableStateOf(Section.HOME) }
     var details by rememberSaveable { mutableStateOf<String?>(null) }
     var detailDate by rememberSaveable { mutableLongStateOf(date.toEpochDay()) }
@@ -81,7 +86,11 @@ internal fun ScreenStatApp(stats: Statistics, date: LocalDate, busy: Boolean, er
     }
     if (info) InfoDialog { info = false }
     editing?.let { pkg ->
-        CategorySheet(stats.catalog[pkg]?.name ?: pkg, categories.of(pkg), { editing = null }) {
+        val automatic = remember(pkg, stats.catalog) {
+            AppCategoryResolver.resolve(pkg, androidCategory = stats.catalog[pkg]?.androidCategory
+                ?: android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED)
+        }
+        CategorySheet(stats.catalog[pkg]?.name ?: pkg, manual[pkg], automatic, { editing = null }) {
             assign(pkg, it)
             editing = null
         }

@@ -107,19 +107,30 @@ internal fun ManageCategories(stats: Statistics, categories: Map<String, Categor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CategorySheet(name: String, active: Category, close: () -> Unit, assign: (Category) -> Unit) {
+internal fun CategorySheet(name: String, manual: Category?, automatic: Category, close: () -> Unit, assign: (Category?) -> Unit) {
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Text("Категория", style = type.titleLarge)
             Hint(name, Modifier.padding(vertical = 8.dp))
+            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { assign(null) }
+                .heightIn(min = 68.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Dot(automatic.color)
+                Column(Modifier.weight(1f)) {
+                    Text("Определять автоматически", style = type.titleMedium)
+                    Hint(automatic.label)
+                }
+                if (manual == null) Icon(Icons.Default.Check, "Выбрано", tint = colors.primary)
+            }
+            HorizontalDivider(color = colors.outlineVariant)
             Category.entries.forEach { category ->
                 Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { assign(category) }
                     .heightIn(min = 54.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Dot(category.color)
                     Text(category.label, Modifier.weight(1f), style = type.titleMedium)
-                    if (category == active) Icon(Icons.Default.Check, "Выбрано", tint = colors.primary)
+                    if (category == manual) Icon(Icons.Default.Check, "Выбрано", tint = colors.primary)
                 }
             }
             Spacer(Modifier.height(12.dp))
