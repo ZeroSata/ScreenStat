@@ -6,6 +6,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DailyUsageTest {
+    private val saved = SavedDay(100, "Europe/Moscow", 20, incomplete = false, closed = true)
+
+    @Test fun staleImportsAndIncompleteHistoryCannotOverwriteFinishedDay() {
+        assertEquals(false, shouldReplace(saved, saved.copy(updated = 19)))
+        assertEquals(false, shouldReplace(saved, saved.copy(incomplete = true)))
+        assertEquals(false, shouldReplace(saved, saved.copy(closed = false)))
+        assertEquals(false, shouldReplace(saved, saved.copy(zone = "UTC")))
+    }
+
+    @Test fun newerSnapshotCanReplaceOpenDay() {
+        assertEquals(true, shouldReplace(saved.copy(closed = false), saved.copy(updated = 25)))
+        assertEquals(true, shouldReplace(null, saved))
+    }
+
     @Test fun combinesPackagesAndSortsByDuration() {
         val day = EventTimeline(0, 14)
         day.accept(0, Change.RESUME, "a")

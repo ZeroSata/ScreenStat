@@ -23,15 +23,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 class MainActivity : ComponentActivity() {
     private var screen by mutableStateOf<Screen>(Screen.Loading)
     private var request: Job? = null
+    private var rollover: Job? = null
     private var daysAgo by mutableIntStateOf(0)
+    private var importJob: Job? = null
+    private var imported: LocalDate? = null
+    private var importFailed by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,7 +46,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 Scaffold { insets ->
-                    Dashboard(screen, Modifier.padding(insets), ::refresh, ::openSettings, daysAgo) {
+                    Dashboard(screen, Modifier.padding(insets), ::refresh, ::openSettings, daysAgo, importFailed) {
                         daysAgo = it
                         refresh()
                     }
@@ -51,6 +58,19 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        rollover = lifecycleScope.launch {
+            while (true) {
+                val now = ZonedDateTime.now()
+                val next = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+                delay((next.toInstant().toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(1))
+                refresh()
+            }
+        }
+    }
+
+    override fun onPause() {
+        rollover?.cancel()
+        super.onPause()
     }
 
     private fun refresh() {
@@ -58,7 +78,23 @@ class MainActivity : ComponentActivity() {
         screen = Screen.Loading
         request = lifecycleScope.launch {
             val offset = daysAgo
-            screen = withContext(Dispatchers.IO) { UsageReader(applicationContext).read(offset) }
+            val result = withContext(Dispatchers.IO) { UsageReader(applicationContext).read(offset) }
+            screen = result
+            val today = LocalDate.now()
+            if ((result is Screen.Data && !result.denied || result == Screen.Empty) &&
+                imported != today && importJob?.isActive != true) {
+                importJob = lifecycleScope.launch {
+                    try {
+                        val finished = withContext(Dispatchers.IO) { UsageReader(applicationContext).backfill() }
+                        if (finished) imported = today
+                        importFailed = false
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: RuntimeException) {
+                        importFailed = true
+                    }
+                }
+            }
         }
     }
 
@@ -73,7 +109,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Dashboard(state: Screen, modifier: Modifier, refresh: () -> Unit, settings: () -> Unit,
-                      daysAgo: Int, select: (Int) -> Unit) {
+                      daysAgo: Int, importFailed: Boolean, select: (Int) -> Unit) {
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -87,7 +123,8 @@ private fun Dashboard(state: Screen, modifier: Modifier, refresh: () -> Unit, se
                 }
             }
         }
-        if (state != Screen.Permission) item {
+        if (importFailed) item { Text("Не удалось обновить историю. Повторите обновление.") }
+        item {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 TextButton({ select(daysAgo + 1) }, enabled = daysAgo < 89) { Text("Раньше") }
                 Text(when (daysAgo) {
@@ -103,7 +140,7 @@ private fun Dashboard(state: Screen, modifier: Modifier, refresh: () -> Unit, se
             Screen.Permission -> item {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text("Время в приложениях", style = MaterialTheme.typography.headlineMedium)
-                    Text("Чтобы показать время в каждом приложении, ScreenStat нужен доступ к истории использования. Данные остаются на телефоне.")
+                    Text("Чтобы показать время в каждом приложении, ScreenStat нужен доступ к истории использования. Дневные итоги хранятся на телефоне до 90 дней.")
                     Text("В настройках выберите ScreenStat, разрешите доступ и вернитесь сюда.")
                     Button(onClick = settings) { Text("Открыть настройки") }
                 }
@@ -111,6 +148,10 @@ private fun Dashboard(state: Screen, modifier: Modifier, refresh: () -> Unit, se
             Screen.Empty -> item { Text("Android пока не вернул данные о времени в приложениях. Попробуйте обновить позже.") }
             Screen.Error -> item { Text("Не удалось прочитать статистику Android. Повторите запрос.") }
             is Screen.Data -> {
+                if (state.denied) item {
+                    Text("Доступ отключён. Доступна сохранённая история.")
+                    Button(onClick = settings) { Text("Открыть настройки") }
+                }
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
