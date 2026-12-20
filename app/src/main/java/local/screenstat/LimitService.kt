@@ -34,6 +34,7 @@ class LimitService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        LimitStartup.clearWarning(this)
         if (registered) {
             recover()
             return

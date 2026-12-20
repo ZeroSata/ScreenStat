@@ -118,21 +118,10 @@ internal fun ControlStatus() {
 internal fun LimitsScreen(stats: Statistics) {
     val control = LocalControl.current
     val context = LocalContext.current
-    val activity = androidx.activity.compose.LocalActivity.current as? MainActivity
     var picker by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { ControlStatus() }
-        if (control.state.rules.isNotEmpty() && activity != null) item {
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Убрать ScreenStat из недавних", Modifier.weight(1f), style = type.titleMedium)
-                    Switch(activity.excludeCard, activity::setCardExcluded)
-                }
-                Text("На realme смахивание карточки может отключить службу. Без карточки открывайте ScreenStat по значку. Эта настройка не включает службу и не защищает от остановки системой.",
-                    style = type.bodySmall)
-            }
-        }
         item {
             Button({ picker = true }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
                 Icon(Icons.Default.Add, null)
@@ -151,6 +140,7 @@ internal fun LimitsScreen(stats: Statistics) {
                 else Hint("Изменения доступны с 00:00")
             }
         }
+        if (control.state.rules.isNotEmpty()) item { BackgroundSetup() }
     }
     if (picker) {
         ModalBottomSheet(onDismissRequest = { picker = false }, sheetState = rememberModalBottomSheetState(true)) {
@@ -176,5 +166,26 @@ internal fun LimitsScreen(stats: Statistics) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BackgroundSetup() {
+    val context = LocalContext.current
+    val realme = android.os.Build.BRAND.equals("realme", true) ||
+        android.os.Build.MANUFACTURER.equals("realme", true)
+    Panel {
+        Text("Работа в фоне", style = type.titleMedium)
+        if (realme) Text("В недавних приложениях нажмите ⋮ на карточке ScreenStat и выберите «Закрепить» или «Заблокировать». Проверьте значок замка. Иначе «Закрыть все» может отключить службу.", style = type.bodyMedium)
+        Text("В сведениях о ScreenStat откройте расход батареи. Разрешите фоновую работу и автозапуск, если эти пункты доступны.", style = type.bodyMedium)
+        OutlinedButton({
+            try {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", context.packageName, null)))
+            } catch (_: RuntimeException) {
+                Toast.makeText(context, "Откройте настройки приложения вручную", Toast.LENGTH_LONG).show()
+            }
+        }) { Text("Сведения о ScreenStat") }
+        Hint("После перезагрузки Android подключает включённую службу. Если при проверке она недоступна, ScreenStat предупредит об этом при разрешённых уведомлениях. После принудительной остановки может понадобиться повторное включение.")
     }
 }

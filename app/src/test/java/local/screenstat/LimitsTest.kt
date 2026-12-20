@@ -14,6 +14,13 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
 class LimitClockTest {
+    @Test fun startupCheckOnlyRunsOnBootAndUpgrade() {
+        assertTrue(LimitStartup.handles(android.content.Intent.ACTION_BOOT_COMPLETED))
+        assertTrue(LimitStartup.handles(android.content.Intent.ACTION_MY_PACKAGE_REPLACED))
+        assertFalse(LimitStartup.handles(android.content.Intent.ACTION_SCREEN_ON))
+        assertFalse(LimitStartup.handles(null))
+    }
+
     @Test fun persistedLockDoesNotMeanServiceIsConnected() {
         val limit = Limit(LimitRule("app", MINUTE), DaySpend("app", 10, MINUTE, locked = true))
         val state = LimitState(mapOf("app" to limit), access = true, loaded = true)

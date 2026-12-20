@@ -19,18 +19,15 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 
 class MainActivity : ComponentActivity() {
-    internal var excludeCard by mutableStateOf(false)
-        private set
-
     @Suppress("DEPRECATION")
-    internal fun setCardExcluded(exclude: Boolean) {
+    private fun restoreCardFrom061() {
+        if (!prefs.getBoolean("excludeCard", false)) return
         try {
             val tasks = getSystemService(android.app.ActivityManager::class.java).appTasks
             // Only our main task. The separate block screen always stays out of Recents.
             val task = tasks.first { it.taskInfo.id == taskId }
-            task.setExcludeFromRecents(exclude)
-            excludeCard = exclude
-            prefs.edit { putBoolean("excludeCard", exclude) }
+            task.setExcludeFromRecents(false)
+            prefs.edit { remove("excludeCard") }
         } catch (_: RuntimeException) {
             Toast.makeText(this, "Android не разрешил изменить показ карточки", Toast.LENGTH_LONG).show()
         }
@@ -83,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (prefs.getBoolean("excludeCard", false)) setCardExcluded(true)
+        restoreCardFrom061()
         refresh()
         rollover = lifecycleScope.launch {
             while (true) {
