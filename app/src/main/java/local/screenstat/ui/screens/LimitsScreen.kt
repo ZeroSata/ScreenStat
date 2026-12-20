@@ -96,8 +96,12 @@ internal fun ControlStatus() {
     if (!control.state.loaded) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
     } else if (reason != null) {
-        Notice("Контроль лимитов неактивен", reason + if (!control.connected && control.state.access)
-            " В специальных возможностях включите «ScreenStat · Лимиты». Вернитесь сюда и проверьте статус." else "",
+        val disconnected = !control.connected && control.state.access && !control.state.error
+        val enabled = disconnected && context.limitAccessEnabled()
+        Notice("Контроль лимитов неактивен", if (enabled)
+            "Доступ выдан, но Android не подключил службу. Блокировка не работает. Если связь не восстановилась через несколько секунд, выключите и снова включите «ScreenStat · Лимиты» в специальных возможностях."
+            else reason + if (disconnected)
+                " В специальных возможностях включите «ScreenStat · Лимиты». Вернитесь сюда и проверьте статус." else "",
             if (control.state.error) "Обновить" else "Открыть настройки") {
             if (control.state.error) {
                 scope.launch(Dispatchers.IO) { LimitStore.get(context).refresh() }
@@ -172,10 +176,27 @@ internal fun LimitsScreen(stats: Statistics) {
 @Composable
 private fun BackgroundSetup() {
     val context = LocalContext.current
+    val running by LimitMonitor.running.collectAsState()
+    val unavailable by LimitMonitor.unavailable.collectAsState()
+    var enabled by remember { mutableStateOf(LimitMonitor.enabled(context)) }
     val realme = android.os.Build.BRAND.equals("realme", true) ||
         android.os.Build.MANUFACTURER.equals("realme", true)
     Panel {
         Text("Работа в фоне", style = type.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Постоянное уведомление", Modifier.weight(1f))
+            Switch(enabled, {
+                enabled = it
+                LimitMonitor.setEnabled(context, it)
+            })
+        }
+        Hint(when {
+            unavailable -> "Android не разрешил фоновый запуск. Попробуйте включить режим снова."
+            running && !context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled() ->
+                "Режим работает. Чтобы видеть статус, разрешите уведомления в сведениях о приложении."
+            running -> "Фоновый режим запущен. Статус блокировки указан в уведомлении."
+            else -> "Показывает связь со службой и повышает приоритет процесса. Прошивка всё равно может его остановить."
+        })
         if (realme) Text("В недавних приложениях нажмите ⋮ на карточке ScreenStat и выберите «Закрепить» или «Заблокировать». Проверьте значок замка. Иначе «Закрыть все» может отключить службу.", style = type.bodyMedium)
         Text("В сведениях о ScreenStat откройте расход батареи. Разрешите фоновую работу и автозапуск, если эти пункты доступны.", style = type.bodyMedium)
         OutlinedButton({

@@ -14,6 +14,7 @@ class LimitStartup : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 if (History.open(app).limits().rules().isEmpty()) return@launch
+                LimitMonitor.resumeIfEnabled(app)
                 val store = LimitStore.get(app)
                 // A binding triggers its own recovery. Give Android time to bind on boot.
                 withTimeoutOrNull(4000) { store.connected.first { it } }

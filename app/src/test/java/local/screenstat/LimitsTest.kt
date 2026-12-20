@@ -14,6 +14,17 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
 class LimitClockTest {
+    @Test fun monitorNeverClaimsProtectionForAnUnboundService() {
+        val limit = Limit(LimitRule("app", MINUTE), DaySpend("app", 10, MINUTE, locked = true))
+        val state = LimitState(mapOf("app" to limit), access = true, loaded = true)
+        assertEquals(MonitorStatus.DISCONNECTED, monitorStatus(state, false, null))
+        assertEquals(MonitorStatus.ACTIVE, monitorStatus(state, true, null))
+        assertEquals(MonitorStatus.UNAVAILABLE, monitorStatus(state.copy(access = false), true, null))
+        assertEquals(MonitorStatus.UNAVAILABLE, monitorStatus(state, true, "error"))
+        assertEquals(MonitorStatus.WAITING, monitorStatus(LimitState(), true, null))
+        assertEquals(MonitorStatus.EMPTY, monitorStatus(state.copy(rules = emptyMap()), true, null))
+    }
+
     @Test fun startupCheckOnlyRunsOnBootAndUpgrade() {
         assertTrue(LimitStartup.handles(android.content.Intent.ACTION_BOOT_COMPLETED))
         assertTrue(LimitStartup.handles(android.content.Intent.ACTION_MY_PACKAGE_REPLACED))

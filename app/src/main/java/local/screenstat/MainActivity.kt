@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         restoreCardFrom061()
+        LimitMonitor.resumeIfEnabled(this)
         refresh()
         rollover = lifecycleScope.launch {
             while (true) {
