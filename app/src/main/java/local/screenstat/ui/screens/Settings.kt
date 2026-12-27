@@ -23,7 +23,7 @@ import local.screenstat.BuildConfig
 internal fun SettingsScreen(stats: Statistics, showSystem: Boolean, toggleSystem: (Boolean) -> Unit,
                             settings: () -> Unit, manage: () -> Unit, info: () -> Unit, clear: () -> Unit) {
     var confirm by rememberSaveable { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 4.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp)) {
         item {
             Group("Статистика") {
                 Setting(Icons.Default.List, "Категории", "Распределение приложений", manage)
@@ -62,20 +62,20 @@ internal fun SettingsScreen(stats: Statistics, showSystem: Boolean, toggleSystem
 
 @Composable
 private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Text(title, Modifier.padding(top = 14.dp, bottom = 9.dp), style = type.titleLarge)
+    Text(title, Modifier.padding(top = 16.dp, bottom = 8.dp), style = type.titleLarge)
     Surface(shape = MaterialTheme.shapes.large, color = colors.surface) { Column(content = content) }
 }
 
 @Composable
-private fun Rule() = HorizontalDivider(Modifier.padding(start = 54.dp), color = colors.outlineVariant)
+private fun Rule() = HorizontalDivider(Modifier.padding(start = 52.dp), color = colors.outlineVariant)
 
 @Composable
 private fun Setting(icon: ImageVector, title: String, subtitle: String, click: (() -> Unit)? = null,
                     trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().then(if (click == null) Modifier else Modifier.clickable(onClick = click))
-        .padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, null, tint = colors.primary)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        .padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, null, tint = colors.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = type.titleMedium)
             Hint(subtitle)
         }
@@ -87,7 +87,7 @@ private fun Setting(icon: ImageVector, title: String, subtitle: String, click: (
 @Composable
 internal fun ManageCategories(stats: Statistics, categories: Map<String, Category>, edit: (String) -> Unit) {
     val apps = remember(stats.catalog) { stats.catalog.values.sortedBy { it.name.lowercase() } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp)) {
         item { Hint(if (apps.isEmpty()) "В истории пока нет приложений." else "Выберите приложение. Категория изменится для всей истории.") }
         items(apps, key = { it.pkg }) { app ->
             val category = categories.of(app.pkg)
@@ -115,7 +115,7 @@ internal fun CategorySheet(name: String, manual: Category?, automatic: Category,
             Hint(name, Modifier.padding(vertical = 8.dp))
             Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { assign(null) }
                 .heightIn(min = 68.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Dot(automatic.color)
                 Column(Modifier.weight(1f)) {
                     Text("Определять автоматически", style = type.titleMedium)
@@ -126,8 +126,8 @@ internal fun CategorySheet(name: String, manual: Category?, automatic: Category,
             HorizontalDivider(color = colors.outlineVariant)
             Category.entries.forEach { category ->
                 Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { assign(category) }
-                    .heightIn(min = 54.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    .heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Dot(category.color)
                     Text(category.label, Modifier.weight(1f), style = type.titleMedium)
                     if (category == manual) Icon(Icons.Default.Check, "Выбрано", tint = colors.primary)

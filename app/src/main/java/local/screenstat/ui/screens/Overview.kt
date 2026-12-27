@@ -30,7 +30,7 @@ internal fun Overview(stats: Statistics, date: LocalDate, list: LazyListState, b
     val diff = if (!partial && previous != null && !previous.partial(stats.today) && sum != null)
         sum - previous.values.values.sum() else null
     PullToRefreshBox(isRefreshing = busy, onRefresh = refresh, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             item {
                 DateSelector(date, stats.today, select)
                 Spacer(Modifier.height(16.dp))
@@ -47,11 +47,11 @@ internal fun Overview(stats: Statistics, date: LocalDate, list: LazyListState, b
                     Panel {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Время в приложениях", Modifier.weight(1f), style = type.titleMedium)
-                            IconButton(info) { Icon(Icons.Default.Info, "Как считается время", Modifier.size(21.dp), tint = colors.primary) }
+                            IconButton(info) { Icon(Icons.Default.Info, "Как считается время", Modifier.size(24.dp), tint = colors.onSurfaceVariant) }
                         }
                         BigTime(sum)
                         if (diff != null) Text(deltaLabel(diff, if (date == stats.today) "вчера" else "днём ранее"),
-                            style = type.bodyMedium, color = colors.secondary)
+                            style = type.bodyMedium, color = colors.onSurfaceVariant)
                         if (partial || android.os.Build.VERSION.SDK_INT < 28) {
                             Text("Данные могут быть неполными", style = type.labelLarge, color = colors.secondary)
                         }
@@ -59,16 +59,16 @@ internal fun Overview(stats: Statistics, date: LocalDate, list: LazyListState, b
                         if (record.meta.zone != java.time.ZoneId.systemDefault().id) Hint("Часовой пояс при сборе — ${record.meta.zone}")
                         Hint("Обновлено · ${updatedLabel(record.meta.updated)}")
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(16.dp))
                     Segments(listOf("Приложения", "Категории"), if (grouped) 1 else 0) { grouped = it == 1 }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                 }
                 breakdown(apps, categories, grouped, showSystem, expanded, date == stats.today, open)
             } else if (!busy && stats.access == true) item {
                 Notice("За этот день нет данных", "Выберите другую дату или повторите обновление. Android хранит события ограниченное время.",
                     if (date == stats.today) "Повторить" else "Сегодня", { if (date == stats.today) refresh() else select(stats.today) })
             }
-            item { Spacer(Modifier.height(18.dp)) }
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }

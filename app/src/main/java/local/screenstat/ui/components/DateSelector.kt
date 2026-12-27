@@ -88,9 +88,9 @@ private fun Week(monday: LocalDate, start: LocalDate, today: LocalDate, date: Lo
             val visible = month == null || month == YearMonth.from(day)
             val enabled = visible && day in start..today
             val active = day == date
-            val fill by animateColorAsState(if (active) colors.primary else Color.Transparent, tween(190))
+            val fill by animateColorAsState(if (active) colors.primaryContainer else Color.Transparent, tween(180))
             val ink = when {
-                active -> colors.onPrimary
+                active -> colors.onPrimaryContainer
                 !enabled -> colors.onSurfaceVariant.copy(alpha = .45f)
                 day == today -> colors.primary
                 else -> colors.onSurface
@@ -98,12 +98,13 @@ private fun Week(monday: LocalDate, start: LocalDate, today: LocalDate, date: Lo
             Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).background(fill)
                 .clickable(enabled = enabled) { select(day) }
                 .semantics { selected = active; if (visible) contentDescription = day.pretty("d MMMM yyyy") }
-                .heightIn(min = if (month == null) 62.dp else 48.dp).padding(vertical = 5.dp),
+                .heightIn(min = if (month == null) 64.dp else 48.dp).padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 if (header) Text(listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")[i],
                     color = if (active || !enabled) ink else colors.onSurfaceVariant, style = type.labelMedium)
-                if (month == null) Spacer(Modifier.height(3.dp))
+                if (month == null) Spacer(Modifier.height(4.dp))
                 Text(if (visible) day.dayOfMonth.toString() else "", color = ink, style = type.titleMedium)
+                SelectionMark(active && visible)
             }
         }
     }

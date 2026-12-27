@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import local.screenstat.*
 import local.screenstat.R
 
@@ -30,7 +31,7 @@ internal fun Navigation(section: Section, change: (Section) -> Unit) {
     NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
         Section.entries.forEach { item ->
             NavigationBarItem(selected = item == section, onClick = { change(item) },
-                icon = { Icon(item.icon, null) }, label = { Text(item.title, style = type.labelSmall) },
+                icon = { Icon(item.icon, null) }, label = { Text(item.title, style = type.labelSmall.copy(letterSpacing = 0.sp)) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = colors.secondary,
                     selectedTextColor = colors.secondary, indicatorColor = colors.primaryContainer,
                     unselectedIconColor = colors.onSurfaceVariant, unselectedTextColor = colors.onSurfaceVariant))
@@ -45,16 +46,16 @@ internal fun Header(title: String, back: (() -> Unit)? = null, refresh: (() -> U
         if (back != null) {
             IconButton(back) { Icon(Icons.AutoMirrored.Default.ArrowBack, "Назад") }
         } else {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             if (title == "ScreenStat") {
-                Image(painterResource(R.drawable.ic_screenstat), null, Modifier.size(31.dp))
-                Spacer(Modifier.width(9.dp))
+                Image(painterResource(R.drawable.ic_screenstat), null, Modifier.size(32.dp))
+                Spacer(Modifier.width(8.dp))
             }
         }
         Text(title, Modifier.weight(1f), style = type.headlineSmall)
         if (refresh != null) IconButton(refresh, enabled = !busy) {
-            if (busy) CircularProgressIndicator(Modifier.size(21.dp), strokeWidth = 2.dp)
-            else Icon(Icons.Default.Refresh, "Обновить", tint = colors.primary)
+            if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            else Icon(Icons.Default.Refresh, "Обновить", tint = colors.onSurfaceVariant)
         }
     }
 }

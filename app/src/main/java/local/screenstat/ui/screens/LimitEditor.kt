@@ -79,7 +79,7 @@ internal fun LimitEditor(pkg: String, known: AppUsage?, store: LimitStore, close
     }
 
     ModalBottomSheet(onDismissRequest = { if (!busy) close() }, sheetState = rememberModalBottomSheetState(true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp),
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             LimitIdentity(pkg, known)
             Text("Дневной лимит", style = type.titleLarge)
@@ -89,7 +89,7 @@ internal fun LimitEditor(pkg: String, known: AppUsage?, store: LimitStore, close
                 Text("Редактирование доступно завтра")
             } else {
                 (options + -1).chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         pair.forEach { value ->
                             FilterChip(choice == value, { choice = value },
                                 label = { Text(if (value < 0) "Свой вариант" else durationLabel(value * MINUTE)) },
@@ -97,7 +97,7 @@ internal fun LimitEditor(pkg: String, known: AppUsage?, store: LimitStore, close
                         }
                     }
                 }
-                if (choice < 0) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (choice < 0) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TimeField("Часы", hours, Modifier.weight(1f)) { hours = it }
                     TimeField("Минуты", minutes, Modifier.weight(1f)) { minutes = it }
                 }

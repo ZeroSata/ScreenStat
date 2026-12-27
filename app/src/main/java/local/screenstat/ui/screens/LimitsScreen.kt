@@ -33,7 +33,7 @@ internal class LimitControl(val state: LimitState, val connected: Boolean,
 internal val LocalControl = compositionLocalOf { LimitControl(LimitState(), false, null) {} }
 
 @Composable
-internal fun LimitProgress(limit: Limit) {
+internal fun LimitProgress(limit: Limit, compact: Boolean = false) {
     val control = LocalControl.current
     val used = limit.spend.used
     val budget = limit.rule.budget
@@ -42,17 +42,19 @@ internal fun LimitProgress(limit: Limit) {
         locked && control.enforcing -> "Заблокировано до 00:00"
         locked -> "Исчерпан · блокировка не работает"
         used == null -> "Расход неизвестен"
+        compact -> "Осталось ${durationLabel(limit.left!!)} из ${durationLabel(budget)}"
         else -> "${used * 100 / budget}% · осталось ${durationLabel(limit.left!!)}"
     }
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (locked) Icon(if (control.enforcing) Icons.Default.Lock else Icons.Default.Warning,
                 null, Modifier.size(16.dp), tint = limitColor(1f))
             val text = if (used == null) "Лимит ${durationLabel(budget)}" else "${durationLabel(used)} из ${durationLabel(budget)}"
-            Text("$text · $message", style = type.bodySmall)
+            Text(if (compact && used != null) message else "$text · $message", style = type.bodySmall,
+                color = if (locked && !control.enforcing) colors.error else colors.onSurface)
         }
-        if (used != null) LinearProgressIndicator(progress = { (used.toFloat() / budget).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(7.dp), color = limitColor(used.toFloat() / budget),
+        if (!compact && used != null) LinearProgressIndicator(progress = { (used.toFloat() / budget).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(8.dp), color = limitColor(used.toFloat() / budget),
             trackColor = colors.outlineVariant, drawStopIndicator = {})
     }
 }
@@ -125,11 +127,11 @@ internal fun LimitsScreen(stats: Statistics) {
     val control = LocalControl.current
     val context = LocalContext.current
     var picker by rememberSaveable { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { ControlStatus() }
         item {
-            Button({ picker = true }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+            Button({ picker = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Icon(Icons.Default.Add, null)
                 Text("Добавить лимит")
             }
@@ -154,7 +156,7 @@ internal fun LimitsScreen(stats: Statistics) {
                 value = withContext(Dispatchers.IO) { runCatching { SafeTargets(context).list() }.getOrDefault(emptyList()) }
             }
             var query by rememberSaveable { mutableStateOf("") }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).imePadding()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).imePadding()) {
                 Text("Выберите приложение", style = type.titleLarge)
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(vertical = 12.dp),
                     singleLine = true, label = { Text("Поиск по названию") })
@@ -165,7 +167,7 @@ internal fun LimitsScreen(stats: Statistics) {
                 else if (filtered.isEmpty()) Text("Нет доступных приложений")
                 else LazyColumn(Modifier.fillMaxHeight(.72f)) {
                     items(filtered, key = { it.pkg }) { app ->
-                        Box(Modifier.fillMaxWidth().clickable { picker = false; control.edit(app.pkg) }.padding(vertical = 10.dp)) {
+                        Box(Modifier.fillMaxWidth().clickable { picker = false; control.edit(app.pkg) }.padding(vertical = 8.dp)) {
                             LimitIdentity(app.pkg, stats.catalog[app.pkg] ?: app)
                         }
                     }
@@ -176,11 +178,12 @@ internal fun LimitsScreen(stats: Statistics) {
 }
 
 @Composable
-private fun BackgroundSetup() {
+internal fun BackgroundSetup() {
     val context = LocalContext.current
     val running by LimitMonitor.running.collectAsState()
     val unavailable by LimitMonitor.unavailable.collectAsState()
     var enabled by remember { mutableStateOf(LimitMonitor.enabled(context)) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val realme = android.os.Build.BRAND.equals("realme", true) ||
         android.os.Build.MANUFACTURER.equals("realme", true)
     Panel {
@@ -204,20 +207,33 @@ private fun BackgroundSetup() {
             val granted = remember(revision) { Settings.canDrawOverlays(context) }
             val failure by LimitStore.get(context).backupError.collectAsState()
             Text("Резервный контроль", style = type.titleMedium)
-            Text("Если Android потеряет связь с включённой службой, фоновый режим проверит события приложений с лимитами. Доступ «Поверх других приложений» нужен для запуска экрана блокировки. При выключенной службе или остановке всего процесса резерв не действует.", style = type.bodySmall)
             Hint(failure ?: when {
-                !enabled -> "Сначала включите постоянное уведомление."
-                !granted -> "Нужен доступ для показа экрана блокировки."
-                else -> "Доступ выдан. Резерв включается автоматически при потере связи."
+                !enabled -> "Для резерва включите постоянное уведомление. Доступ поверх приложений нужен для показа блокировки."
+                !granted -> "Доступ «Поверх других приложений» нужен для показа экрана блокировки."
+                !running -> "Доступ выдан. Для резерва нужен запущенный фоновый режим."
+                else -> "Доступ выдан. Резерв подхватит контроль при потере связи со службой."
             })
-            OutlinedButton({
-                try {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        android.net.Uri.fromParts("package", context.packageName, null)))
-                } catch (_: RuntimeException) {
-                    Toast.makeText(context, "Откройте специальный доступ Android вручную", Toast.LENGTH_LONG).show()
-                }
-            }) { Text("Поверх других приложений") }
+            if (!granted || expanded) {
+                OutlinedButton({
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            android.net.Uri.fromParts("package", context.packageName, null)))
+                    } catch (_: RuntimeException) {
+                        Toast.makeText(context, "Откройте специальный доступ Android вручную", Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Поверх других приложений") }
+            }
+        }
+        HorizontalDivider(color = colors.outlineVariant)
+        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Как настроить работу в фоне", Modifier.weight(1f), style = type.titleMedium)
+            Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                if (expanded) "Свернуть" else "Развернуть", tint = colors.onSurfaceVariant)
+        }
+        if (!expanded) return@Panel
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            Hint("При потере связи с включённой службой резерв проверяет события приложений с лимитами. Если отключить службу или полностью остановить ScreenStat, резерв не сработает.")
         }
         if (realme) Text("В недавних приложениях нажмите ⋮ на карточке ScreenStat и выберите «Закрепить» или «Заблокировать». Проверьте значок замка. Иначе «Закрыть все» может отключить службу.", style = type.bodyMedium)
         Text("В сведениях о ScreenStat откройте расход батареи. Разрешите фоновую работу и автозапуск, если эти пункты доступны.", style = type.bodyMedium)

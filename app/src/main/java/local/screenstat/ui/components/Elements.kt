@@ -41,6 +41,12 @@ internal fun deltaLabel(delta: Long?, period: String): String = when {
 }
 
 @Composable
+internal fun SelectionMark(selected: Boolean) {
+    val ink by animateColorAsState(if (selected) colors.primary else Color.Transparent, tween(180))
+    Box(Modifier.padding(top = 4.dp).size(16.dp, 3.dp).background(ink, CircleShape))
+}
+
+@Composable
 internal fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, style = type.bodySmall, color = colors.onSurfaceVariant)
 }
@@ -48,14 +54,14 @@ internal fun Hint(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surface) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        Column(Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 
 @Composable
 internal fun BigTime(ms: Long?) {
-    AnimatedContent(ms, transitionSpec = { fadeIn(tween(190)) togetherWith fadeOut(tween(150)) }, label = "Время") {
+    AnimatedContent(ms, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(180)) }, label = "Время") {
         Text(it?.let(::durationLabel) ?: "Нет данных", style = if (it == null) type.titleLarge else type.displaySmall,
             color = colors.onSurface)
     }
@@ -64,13 +70,13 @@ internal fun BigTime(ms: Long?) {
 @Composable
 internal fun Segments(labels: List<String>, index: Int, choose: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(colors.surfaceVariant)
-        .padding(3.dp).height(IntrinsicSize.Min)) {
+        .padding(4.dp).height(IntrinsicSize.Min)) {
         labels.forEachIndexed { i, label ->
             val active = i == index
             val fill by animateColorAsState(if (active) colors.surface else Color.Transparent, tween(180))
             Box(Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
                 .clip(MaterialTheme.shapes.small).background(fill).semantics { selected = active }
-                .clickable(role = Role.Tab) { choose(i) }.padding(horizontal = 3.dp),
+                .clickable(role = Role.Tab) { choose(i) }.padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center) {
                 Text(label, style = type.labelLarge, color = if (active) colors.secondary else colors.onSurfaceVariant)
             }
@@ -79,7 +85,7 @@ internal fun Segments(labels: List<String>, index: Int, choose: (Int) -> Unit) {
 }
 
 @Composable
-internal fun AppIcon(app: AppUsage, size: Int = 42) {
+internal fun AppIcon(app: AppUsage, size: Int = 40) {
     val modifier = Modifier.size(size.dp)
     if (app.icon != null) Image(app.icon.asImageBitmap(), null, modifier)
     else Box(modifier.clip(MaterialTheme.shapes.small).background(colors.surfaceVariant), Alignment.Center) {
@@ -103,18 +109,17 @@ internal fun ShareBar(ms: Long, total: Long, color: Color) {
 @Composable
 internal fun UsageItem(app: AppUsage, total: Long, category: Category, open: (String) -> Unit, today: Boolean) {
     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { open(app.pkg) }
-        .padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+        .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         AppIcon(app)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(app.name, Modifier.weight(1f), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(durationLabel(app.ms), Modifier.widthIn(max = 126.dp), style = type.titleMedium)
+                Text(durationLabel(app.ms), Modifier.widthIn(max = 128.dp), style = type.titleMedium)
             }
             Hint(category.label)
-            Spacer(Modifier.height(2.dp))
             ShareBar(app.ms, total, category.color)
-            if (today) LocalControl.current.state.rules[app.pkg]?.let { LimitProgress(it) }
+            if (today) LocalControl.current.state.rules[app.pkg]?.let { LimitProgress(it, compact = true) }
         }
     }
 }
@@ -129,7 +134,7 @@ internal fun CategoryItem(category: Category, apps: List<AppUsage>, total: Long,
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Dot(category.color)
                 Text(category.label, Modifier.weight(1f), style = type.titleMedium)
-                Text(durationLabel(ms), Modifier.widthIn(max = 103.dp), style = type.titleMedium)
+                Text(durationLabel(ms), Modifier.widthIn(max = 104.dp), style = type.titleMedium)
                 Hint("$percent%")
                 Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     if (expanded) "Свернуть" else "Раскрыть", tint = colors.onSurfaceVariant)

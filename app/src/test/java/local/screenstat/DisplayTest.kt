@@ -46,6 +46,45 @@ class DisplayTest {
         compose.waitForIdle()
     }
 
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h800dp-night")
+    fun backgroundHelpExpandsWithoutHidingTheSwitch() {
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                ScreenStatTheme {
+                    androidx.compose.foundation.lazy.LazyColumn { item { BackgroundSetup() } }
+                }
+            }
+        }
+        compose.onNodeWithText("Сведения о ScreenStat").assertDoesNotExist()
+        val help = compose.onNodeWithText("Как настроить работу в фоне")
+        help.performScrollTo().performClick()
+        compose.onNodeWithText("Сведения о ScreenStat").performScrollTo().assertIsDisplayed()
+        help.performScrollTo().performClick()
+        compose.onNodeWithText("Сведения о ScreenStat").assertDoesNotExist()
+        compose.onNodeWithText("Постоянное уведомление").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun compactLimitShowsRemainingTimeWithoutAnotherProgressBar() {
+        val limit = Limit(LimitRule(pkg, 60 * MINUTE), DaySpend(pkg, date.toEpochDay(), 35 * MINUTE))
+        compose.runOnUiThread {
+            compose.activity.setContent { ScreenStatTheme { LimitProgress(limit, compact = true) } }
+        }
+        compose.onNodeWithText("Осталось 25 мин из 1 ч 0 мин").assertIsDisplayed()
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(
+            androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo)).assertCountEquals(0)
+    }
+
+    @Test fun historyValuesStayAlignedWithWrappedLabels() {
+        render()
+        compose.onNodeWithText("История").performClick()
+        val average = compose.onNodeWithText("31 мин")
+        average.performScrollTo().assertIsDisplayed()
+        val top = average.fetchSemanticsNode().boundsInRoot.top
+        val totals = compose.onAllNodesWithText("1 ч 2 мин").fetchSemanticsNodes()
+        check(totals.any { kotlin.math.abs(it.boundsInRoot.top - top) <= 1f })
+    }
+
     @Test fun longNameAndCategoryAtLargeFont() {
         render()
         compose.onNodeWithText(longName).performScrollTo().assertIsDisplayed().performClick()

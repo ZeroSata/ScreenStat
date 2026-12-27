@@ -34,14 +34,14 @@ private val Dark = darkColorScheme(
 )
 
 private val Type = Typography(
-    displaySmall = TextStyle(fontSize = 44.sp, lineHeight = 52.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
-    headlineSmall = TextStyle(fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold),
-    titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
+    displaySmall = TextStyle(fontSize = 44.sp, lineHeight = 52.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+    headlineSmall = TextStyle(fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontFeatureSettings = "tnum", fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontFeatureSettings = "tnum", fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
     bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
 )
 private val Shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp), extraLarge = RoundedCornerShape(24.dp))
+    large = RoundedCornerShape(20.dp), extraLarge = RoundedCornerShape(24.dp))
 
 internal enum class Category(val label: String, val light: Color, val dark: Color) {
     SOCIAL("Социальные сети", Light.primary, Dark.primary),

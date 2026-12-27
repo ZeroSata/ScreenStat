@@ -29,13 +29,13 @@ internal fun HistoryScreen(stats: Statistics, categories: Map<String, Category>,
     val expanded = rememberSaveable { mutableStateOf<Category?>(null) }
     var period by rememberSaveable { mutableStateOf(Period.WEEK) }
     val apps = remember(stats, period) { stats.ranking(stats.today, period.size) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp)) {
         item {
             Analytics(stats, null, stats.today, period, colors.primary) { period = it }
         }
         if (apps.isNotEmpty()) {
             item {
-                Text("За период", Modifier.padding(vertical = 14.dp), style = type.titleLarge)
+                Text("За период", Modifier.padding(vertical = 16.dp), style = type.titleLarge)
                 Segments(listOf("Приложения", "Категории"), if (grouped) 1 else 0) { grouped = it == 1 }
             }
             breakdown(apps, categories, grouped, showSystem, expanded) { pkg ->
@@ -51,21 +51,21 @@ internal fun HistoryScreen(stats: Statistics, categories: Map<String, Category>,
 internal fun AppDetailsScreen(stats: Statistics, pkg: String, date: LocalDate, category: Category, edit: () -> Unit) {
     val app = stats.catalog[pkg] ?: AppUsage(pkg, pkg, null, 0)
     var period by rememberSaveable { mutableStateOf(Period.WEEK) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp)) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                AppIcon(app, 58)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                AppIcon(app, 56)
                 Column(Modifier.weight(1f)) {
                     Text(app.name, style = type.titleLarge)
                     Row(Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = edit).heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Dot(category.color)
                         Text(category.label, Modifier.weight(1f, fill = false), style = type.bodyMedium)
-                        Icon(Icons.Default.Edit, "Изменить категорию", Modifier.size(18.dp), tint = colors.primary)
+                        Icon(Icons.Default.Edit, "Изменить категорию", Modifier.size(20.dp), tint = colors.primary)
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             LimitAction(pkg, date != stats.today)
             Analytics(stats, pkg, date, period, category.color) { period = it }
         }
@@ -84,15 +84,15 @@ private fun Analytics(stats: Statistics, pkg: String?, date: LocalDate, period: 
         selected = date.toEpochDay()
         change(Period.entries[it])
     }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(16.dp))
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(point.date.pretty("d MMMM yyyy"), Modifier.weight(1f), style = type.titleMedium)
-            if (period.size > 7) Hint("Листайте ↔")
+            if (period.size > 7) Hint("Листайте график")
         }
         BigTime(point.ms)
         if (point.partial) Hint("За этот день возможны пропуски")
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Crossfade(period, animationSpec = tween(220), label = "Период") { displayed ->
             val series = if (displayed == period) current else stats.series(
                 maxOf(date, first.plusDays(displayed.size - 1L)), displayed.size, pkg)
@@ -100,7 +100,7 @@ private fun Analytics(stats: Statistics, pkg: String?, date: LocalDate, period: 
         }
         Spacer(Modifier.height(4.dp))
         Hint("${current.points.first().date.pretty("d MMM")} — ${end.pretty("d MMM yyyy")}")
-        HorizontalDivider(Modifier.padding(vertical = 7.dp), color = colors.outlineVariant)
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.outlineVariant)
         PeriodSummary(current, previous)
     }
 }
