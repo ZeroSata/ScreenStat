@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZeroSata/ScreenStat/releases/download/v0.6.5/ScreenStat-0.6.5.apk"><img alt="Скачать APK 0.6.5" src="https://img.shields.io/badge/Скачать_APK-0.6.5-7C3AED?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+<a href="https://github.com/ZeroSata/ScreenStat/releases/download/v0.6.6/ScreenStat-0.6.6.apk"><img alt="Скачать APK 0.6.6" src="https://img.shields.io/badge/Скачать_APK-0.6.6-7C3AED?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <img alt="Android 8 и новее" src="https://img.shields.io/badge/Android-8%2B-136D60?style=for-the-badge">
   <img alt="Kotlin и Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack_Compose-332663?style=for-the-badge&amp;logo=kotlin&amp;logoColor=white">
 </p>
@@ -28,12 +28,12 @@
 <a id="start"></a>
 ## Установка
 
-1. [Скачайте ScreenStat 0.6.5 для Android](https://github.com/ZeroSata/ScreenStat/releases/download/v0.6.5/ScreenStat-0.6.5.apk) и откройте APK на телефоне.
+1. [Скачайте ScreenStat 0.6.6 для Android](https://github.com/ZeroSata/ScreenStat/releases/download/v0.6.6/ScreenStat-0.6.6.apk) и откройте APK на телефоне.
 2. Запустите ScreenStat и нажмите **«Открыть настройки»**. Разрешите приложению доступ к статистике использования.
 3. Вернитесь в **«Обзор»**. Для просмотра статистики этого достаточно.
 
 > [!NOTE]
-> Версия 0.6.5 распространяется как тестовая сборка debug. Для обновления поверх установленной версии нужна такая же подпись. Удаление приложения стирает его локальную базу.
+> Версия 0.6.6 распространяется как тестовая сборка debug. Для обновления поверх установленной версии нужна такая же подпись. Удаление приложения стирает его локальную базу.
 
 <a id="limits"></a>
 ## Как работают лимиты
